@@ -17,7 +17,7 @@ mpp.use()
 fig, (ax,) = mpp.grid_inches(width=2.0, height=1.5)
 mpp.box_axes(ax)
 ax.plot(np.arange(10), np.arange(10) ** 0.5, color="#4f9d58", linewidth=1.2)
-ax.set_xlim(0, 9)
+mpp.auto_ticks(ax, left=0, bottom=0)  # each axis starts and ends on a major tick
 
 for issue in mpp.check_figure(fig):
     print(issue.rule, issue.severity, issue.message)
@@ -56,6 +56,7 @@ GraphPadPrism style bold text at 11, 12, or 14 pt.
 | `spine-width` | error | A visible spine whose width differs from the style's `axes.linewidth`, or a colorbar outline whose width differs from the minor tick width |
 | `open-spines` | warning | A visible top or right spine where the style hides it |
 | `legend-frame` | error | A legend with a frame when the style has none |
+| `axis-ends` | warning | An axis of numbers, other than a colorbar's, that starts or ends between major ticks; an axis whose tick labels are names is not checked |
 | `layout-engine` | error | A figure with a layout engine (tight or constrained) |
 | `round-inches` | warning | A figure size, or an axes position or size, off the 0.05 in grid |
 | `off-canvas` | error | Text or a legend that extends beyond the canvas, which an uncropped file cuts off |

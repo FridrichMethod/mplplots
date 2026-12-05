@@ -120,6 +120,13 @@ ax.set_ylabel("Area (\u00c5\u00b2)")  # a precomposed superscript two (T5)
 - **L11.** An artist with thousands of marks (an embedding, a dense scatter) is drawn with
   `rasterized=True`: the PDF and SVG hold it as a 600 dpi image, and the axes and text stay
   vector. Data are never thinned to shrink a file.
+- **L12.** An axis that counts items (a position in a sequence, a sample number) is the
+  exception to ending on a major tick (L2): it runs from its first item to its last, since a
+  tick beyond them would mark an item that does not exist. Pass both limits, as in
+  `mpp.auto_ticks(ax, left=1, right=129)`, which keeps them. The checker cannot tell such an
+  axis from a continuous one, so its figure passes `ignore={"axis-ends"}`, with that reason. A
+  categorical axis, whose tick labels are names, runs from its first item to its last as well,
+  and the checker skips it.
 
 ```python
 rng = np.random.default_rng(0)
@@ -363,6 +370,7 @@ figure emphasizes on purpose) only with the reason in a comment.
 | `spine-width` | error | L1, L10 (a color bar outline) |
 | `open-spines` | warning | L1 |
 | `legend-frame` | error | L9 |
+| `axis-ends` | warning | L2 (a color bar and an axis with names as tick labels are skipped), L12 (a counting axis is a stated exception) |
 | `layout-engine` | error | S2 |
 | `round-inches` | warning | S2, S3 (an exact derived size is a stated exception) |
 | `off-canvas` | error | S5, X1 (an uncropped file cuts off what lies outside) |
@@ -381,6 +389,15 @@ ax.set_xlim(0.0, 10.0)
 # A boxed panel is a requested exception to L1, so its top and right spines are not an issue.
 mpp.assert_figure(fig, ignore={"open-spines"})
 assert {issue.rule for issue in mpp.check_figure(fig, ignore={"open-spines"})} <= {"font-fallback"}
+plt.close(fig)
+
+position = np.arange(1, 130)
+fig, (ax,) = mpp.grid_inches(width=3.0, height=1.5)
+ax.plot(position, 1.0 + 0.5 * np.sin(position / 9.0), color=GREEN.edge, linewidth=1.2)
+mpp.auto_ticks(ax, left=1, right=129, bottom=0.0, top=2.5)  # both x limits are kept (L12)
+ax.set(xlabel="Position in the sequence", ylabel="Signal (a.u.)")
+# The x axis counts 129 items and ends at the last one, where no tick falls (L12).
+mpp.assert_figure(fig, ignore={"axis-ends"})
 plt.close(fig)
 ```
 
@@ -434,7 +451,8 @@ test_palette_is_sound()
 - Greek letters in names and the angstrom sign are escaped upright characters; variables are math text (T3, T4).
 - Exponents and subscripts are math text, and minus signs are ASCII hyphen-minus (T5, T6).
 - Panels take their ticks from `auto_ticks`, with five or more major intervals per axis; a panel
-  with an axis shorter than about 1 in, and a color bar, keep Matplotlib's ticks (L2).
+  with an axis shorter than about 1 in, and a color bar, keep Matplotlib's ticks (L2). An axis
+  that counts items ends at its last item (L12).
 - Curves sharing a panel have explicit widths, bars explicit edges; proxies copy them (L4, L8).
 - Reference lines use `REFERENCE_LINE`, and the reference series has the highest `zorder` (L5, L6).
 - Named colors come from the tested project palette, and a figure colored only by color maps

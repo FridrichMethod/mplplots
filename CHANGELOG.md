@@ -6,6 +6,16 @@ All notable changes to mplplots are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The `axis-ends` rule, a warning: an axis of numbers whose view starts or ends between major
+  ticks, as rule L2 of the style guide asks of every panel. A color bar, a secondary axis, and
+  an axis whose tick labels are names (string categories, labels written by hand) are not
+  checked, and an axis that panels share is reported once.
+- Style guide rule L12: an axis that counts items, such as a position in a sequence, runs from
+  its first item to its last and is the exception to ending on a major tick; its figure passes
+  `ignore={"axis-ends"}`.
+
 ## [0.5.0] - 2026-11-22
 
 The GraphPadPrism style reproduces the default graphs of GraphPad Prism 11, measured from the

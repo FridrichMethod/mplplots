@@ -115,6 +115,7 @@ prints the style guide and `mplplots rules` prints the snippet for a project's `
 | `fig.tight_layout()` | No `layout-engine` error, as the call leaves no engine behind; a `round-inches` warning, as the axes move off the inch grid | Margins in `grid_inches` (S2, S5) |
 | `fig.savefig` instead of `save_figure` | One format, a date stamp in the PDF and SVG, a crop under a local `savefig.bbox: tight` | `mpp.save_figure` (X1 to X4) |
 | A color left to Matplotlib | `default-color` warning | A role of the project palette (C1) |
+| Limits set by hand between major ticks | `axis-ends` warning | `mpp.auto_ticks(ax)`; an axis that counts items is a stated exception (L2, L12) |
 | A panel letter such as `"a"` or `"(b)"` | `panel-letter` warning | Letters go in at manuscript assembly (S6) |
 | `fig.supxlabel` for a shared x label | The label sits at the figure edge, far from the ticks | The bottom panel's `set_xlabel` (S7) |
 | A pasted superscript or U+2212 minus | `script-glyph` error, `unicode-minus` warning | `"$^2$"` math text and the ASCII `-` (T5, T6) |

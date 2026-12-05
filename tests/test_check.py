@@ -15,6 +15,7 @@ from matplotlib.legend import Legend
 from matplotlib.lines import Line2D
 from matplotlib.offsetbox import AnchoredText
 from matplotlib.text import Annotation, Text
+from matplotlib.ticker import MultipleLocator
 
 import mplplots
 from mplplots import check
@@ -30,6 +31,7 @@ SEVERITY = {
     "spine-width": "error",
     "open-spines": "warning",
     "legend-frame": "error",
+    "axis-ends": "warning",
     "layout-engine": "error",
     "round-inches": "warning",
     "off-canvas": "error",
@@ -80,6 +82,7 @@ MUTATIONS: dict[str, Mutation] = {
     "spine-width": lambda _fig, ax: ax.spines["left"].set_linewidth(1.5),
     "open-spines": lambda _fig, ax: ax.spines["top"].set_visible(True),
     "legend-frame": lambda _fig, ax: ax.legend(frameon=True),
+    "axis-ends": lambda _fig, ax: ax.set_xlim(0.0, 1.1),
     "layout-engine": lambda fig, _ax: fig.set_layout_engine("tight"),
     "round-inches": lambda fig, _ax: fig.set_size_inches(3.03, 2.0),
     "off-canvas": lambda _fig, ax: ax.text(1.5, 0.5, "outside", transform=ax.transAxes),
@@ -947,6 +950,119 @@ def test_secondary_and_inset_axes_are_checked(clean: tuple[Figure, Axes]) -> Non
     (weight,) = found(fig, "font-weight")
     assert weight.message.startswith("axes 0 child 1 title 'Zoom': ")
     assert not found(fig, "open-spines")
+
+
+def test_an_axis_end_between_major_ticks_is_reported_by_its_limit(
+    clean: tuple[Figure, Axes],
+) -> None:
+    fig, ax = clean
+    assert not found(fig, "axis-ends")
+    ax.set_xlim(0.0, 1.1)
+    ax.set_ylim(-0.03, 1.07)
+    x_axis, y_axis = found(fig, "axis-ends")
+    assert x_axis.message.startswith("axes 0 x axis: limit 1.1 is not at a major tick")
+    assert y_axis.message.startswith("axes 0 y axis: limits -0.03 and 1.07 are not at a major tick")
+
+
+# The clean axes are 2.2 in wide, 158.4 pt, and their x axis has a major tick at 1.
+@pytest.mark.parametrize(("gap", "reported"), [(0.05, False), (0.2, True)])
+def test_axis_ends_tolerates_a_tenth_of_a_point(
+    clean: tuple[Figure, Axes], gap: float, reported: bool
+) -> None:
+    fig, ax = clean
+    ax.set_xlim(0.0, 158.4 / (158.4 - gap))  # the axis runs `gap` points past the tick at 1
+    assert bool(found(fig, "axis-ends")) is reported
+
+
+def test_inverted_and_log_axes_end_on_major_ticks_too(clean: tuple[Figure, Axes]) -> None:
+    fig, ax = clean
+    ax.set_xlim(1.0, 0.0)
+    ax.set_yscale("log")
+    ax.set_ylim(1.0, 100.0)
+    assert not found(fig, "axis-ends")
+    ax.set_ylim(2.0, 100.0)
+    (issue,) = found(fig, "axis-ends")
+    assert issue.message.startswith("axes 0 y axis: limit 2 is not at a major tick")
+
+
+def test_ticks_placed_by_hand_without_labels_are_still_numbers(clean: tuple[Figure, Axes]) -> None:
+    fig, ax = clean
+    ax.set_xlim(0.0, 1.0)
+    ax.set_xticks([0.0, 0.5, 1.0])
+    assert not found(fig, "axis-ends")
+    ax.set_xlim(0.0, 1.2)
+    assert len(found(fig, "axis-ends")) == 1
+
+
+def test_axes_whose_tick_labels_name_items_may_end_between_ticks() -> None:
+    mplplots.use()
+    fig, (named, written, relabeled) = mplplots.grid_inches(1, 3, width=1.5, height=1.5)
+    named.bar(["A", "B"], [1.0, 2.0], color="#c7e9c0")  # string categories
+    written.bar([0, 1], [1.0, 2.0], color="#c7e9c0")
+    written.set_xticks([0, 1], ["Reference", "Treated"])
+    relabeled.bar([0, 1], [1.0, 2.0], color="#c7e9c0")
+    relabeled.xaxis.set_major_locator(MultipleLocator(1.0))
+    with pytest.warns(UserWarning, match="FixedLocator"):
+        relabeled.set_xticklabels(["", "Reference", "Treated", ""])
+    for ax in (named, written, relabeled):
+        ax.set_xlim(-0.6, 1.6)
+        ax.set_ylim(0.0, 2.0)
+    assert not found(fig, "axis-ends")
+
+
+def test_an_axis_that_draws_no_major_tick_has_no_end_to_check(clean: tuple[Figure, Axes]) -> None:
+    fig, ax = clean
+    ax.set_xlim(0.0, 1.1)
+    ax.set_ylim(0.0, 1.1)
+    ax.tick_params(axis="x", which="major", bottom=False, labelbottom=False)
+    ax.set_yticks([])
+    assert not found(fig, "axis-ends")
+
+
+def test_hidden_axes_and_axes_without_an_axis_line_are_not_checked_for_their_ends(
+    clean: tuple[Figure, Axes],
+) -> None:
+    fig, ax = clean
+    ax.set_xlim(0.0, 1.1)
+    ax.secondary_xaxis("top")  # takes its limits from its parent
+    assert [issue.message.split(":")[0] for issue in found(fig, "axis-ends")] == ["axes 0 x axis"]
+    ax.xaxis.set_visible(False)
+    assert not found(fig, "axis-ends")
+    ax.xaxis.set_visible(True)
+    ax.axis("off")
+    assert not found(fig, "axis-ends")
+    for build in (polar, three_d):
+        assert not found(build(), "axis-ends")
+
+
+def test_an_axis_that_panels_share_is_reported_once() -> None:
+    mplplots.use()
+    fig, axes = mplplots.grid_inches(2, 2, width=1.5, height=1.0, sharex=True, sharey=True)
+    axes[0].set(xlim=(0.0, 1.0), ylim=(0.0, 1.2))
+    axes[0].yaxis.set_major_locator(MultipleLocator(0.5))
+    (issue,) = found(fig, "axis-ends")
+    assert issue.message.startswith("axes 0 y axis: limit 1.2 is not at a major tick")
+
+
+def test_a_color_bar_keeps_the_range_of_its_data() -> None:
+    mplplots.use()
+    fig, (ax, cax) = mplplots.grid_inches(1, 2, width=[2.0, 0.1], height=2.0, wspace=0.1, right=0.6)
+    points = ax.scatter([0.25, 0.75], [0.25, 0.75], c=[0.03, 4.06])
+    ax.set(xlim=(0.0, 1.0), ylim=(0.0, 1.0))
+    fig.colorbar(points, cax=cax)  # runs from 0.03 to 4.06, between its ticks
+    assert not found(fig, "axis-ends")
+    ax.set_xlim(0.0, 1.1)
+    assert [issue.message.split(":")[0] for issue in found(fig, "axis-ends")] == ["axes 0 x axis"]
+
+
+def test_a_figure_with_an_axis_that_counts_items_ignores_axis_ends(
+    clean: tuple[Figure, Axes],
+) -> None:
+    fig, ax = clean
+    ax.set_xlim(1, 129)  # 129 items: no tick beyond the last one
+    ax.xaxis.set_major_locator(MultipleLocator(20))
+    assert len(found(fig, "axis-ends")) == 1
+    assert "axis-ends" not in rules(check_figure(fig, ignore={"axis-ends"}))
 
 
 # Runs in a fresh interpreter, because Matplotlib caches font lookups per process. Removing

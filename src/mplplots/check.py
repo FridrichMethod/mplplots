@@ -27,6 +27,7 @@ import numpy as np
 from matplotlib import font_manager, rc_params_from_file, rcParamsDefault
 from matplotlib.artist import Artist
 from matplotlib.axis import Axis, Tick
+from matplotlib.category import StrCategoryFormatter
 from matplotlib.figure import Figure, SubFigure
 from matplotlib.font_manager import FontProperties
 from matplotlib.layout_engine import PlaceHolderLayoutEngine
@@ -36,6 +37,7 @@ from matplotlib.patches import Patch
 from matplotlib.spines import Spine
 from matplotlib.table import Table
 from matplotlib.text import Annotation, Text
+from matplotlib.ticker import FixedFormatter
 from matplotlib.transforms import Bbox, BboxBase
 
 from mplplots.styles import DEFAULT_STYLE, style_path
@@ -108,6 +110,11 @@ _RULE_TABLE: tuple[tuple[str, Severity, str], ...] = (
     ),
     ("open-spines", "warning", "A drawn top or right spine where the style hides it."),
     ("legend-frame", "error", "A legend with a frame when the style sets legend.frameon: False."),
+    (
+        "axis-ends",
+        "warning",
+        "An axis of numbers, other than a color bar's, that starts or ends between major ticks.",
+    ),
     ("layout-engine", "error", "A figure with a layout engine (tight or constrained)."),
     ("round-inches", "warning", "A figure or axes size or position off the 0.05 in grid."),
     ("off-canvas", "error", "Text or a legend that extends beyond the canvas."),
@@ -136,6 +143,7 @@ _GRID_TOLERANCE_INCHES = 0.001
 _CANVAS_TOLERANCE_PIXELS = 0.5
 _OVERLAP_TOLERANCE_POINTS = 1.0
 _SIZE_TOLERANCE_POINTS = 1e-6
+_TICK_TOLERANCE_POINTS = 0.1
 # The rcParams that give text its size: the base size, then the size of each kind of text.
 _TEXT_SIZE_KEYS: tuple[RcKeyType, ...] = (
     "font.size",
@@ -704,6 +712,101 @@ def _check_legend_frame(context: _Context) -> Iterator[tuple[str, str]]:
             yield f"{owner} {_legend_name(legend)}", "has a frame; the style draws none"
 
 
+def _names_items(axis: Axis) -> bool:
+    """Return whether the major tick labels of an axis name items instead of giving numbers.
+
+    That is an axis of string categories (``ax.bar(["A", "B"], ...)``) and one whose labels
+    were written by hand (``ax.set_xticks(positions, labels)``, ``ax.set_xticklabels``).
+    """
+    formatter = axis.get_major_formatter()
+    if isinstance(formatter, (StrCategoryFormatter, FixedFormatter)):
+        return True
+    # Axis.set_ticklabels maps fixed tick positions to their labels with a FuncFormatter around
+    # a partial of the private Axis._format_with_dict.
+    written = getattr(getattr(formatter, "func", None), "func", None)
+    return getattr(written, "__name__", "") == "_format_with_dict"
+
+
+def _is_secondary(ax: _AxesBase) -> bool:
+    """Return whether an axes is a secondary axis, whose limits follow its parent's."""
+    # SecondaryAxis lives in a private module of Matplotlib, so it is recognized by its name.
+    return any(base.__name__ == "SecondaryAxis" for base in type(ax).__mro__)
+
+
+def _shows(tick: Tick) -> bool:
+    """Return whether a tick draws a mark or a label."""
+    parts = (tick.tick1line, tick.tick2line, tick.label1, tick.label2)
+    return tick.get_visible() and any(part.get_visible() for part in parts)
+
+
+def _ends_off_ticks(axis: Axis, ticks: Sequence[Tick], points: float) -> list[float]:
+    """Return the view limits of an axis that lie more than a tenth of a point from a major tick.
+
+    Args:
+        axis: The axis.
+        ticks: The ticks that the axis drew.
+        points: The length of the axis in points.
+
+    Returns:
+        The limits without a major tick, in the order of the view interval; none for an axis
+        that draws no major tick, since it has no tick to end on.
+    """
+    majors = {id(tick) for tick in axis.majorTicks}
+    places = [tick.get_loc() for tick in ticks if id(tick) in majors and _shows(tick)]
+    if not places or points <= 0:
+        return []
+    limits = [float(limit) for limit in axis.get_view_interval()]
+    # Distances are measured along the axis as drawn, so that a log axis counts as well.
+    transform = axis.get_transform()
+    with np.errstate(divide="ignore", invalid="ignore"):
+        ends = np.asarray(transform.transform(np.asarray(limits, dtype=float)), dtype=float)
+        drawn = np.asarray(transform.transform(np.asarray(places, dtype=float)), dtype=float)
+    drawn = drawn[np.isfinite(drawn)]
+    span = abs(float(ends[1] - ends[0]))
+    if drawn.size == 0 or not math.isfinite(span) or span == 0:
+        return []
+    tolerance = _TICK_TOLERANCE_POINTS / points * span
+    return [limit for limit, end in zip(limits, ends) if np.min(np.abs(drawn - end)) > tolerance]
+
+
+def _check_axis_ends(context: _Context) -> Iterator[tuple[str, str]]:
+    """Report each axis of numbers whose view starts or ends between major ticks.
+
+    An axis whose tick labels name items (string categories, labels written by hand) is not
+    checked, nor is one that draws no major tick. A color bar keeps the ticks and the range that
+    Matplotlib gives it, a secondary axis takes its limits from its parent, and polar, 3D and
+    map axes do not end where an axis line does, so none of them is checked. An axis that
+    panels share is reported once, under the first of them. The rule cannot tell an axis that
+    counts items (a position in a sequence) from one that measures; a figure with such an axis
+    ignores the rule.
+    """
+    reported: set[tuple[str, int]] = set()
+    for owner, ax in context.scene.axes:
+        if not ax.axison or ax.name != "rectilinear":
+            continue
+        if _is_secondary(ax) or hasattr(ax, "_colorbar"):
+            continue
+        box = ax.bbox
+        for name, axis, pixels, shared in (
+            ("x", ax.xaxis, box.width, ax.get_shared_x_axes()),
+            ("y", ax.yaxis, box.height, ax.get_shared_y_axes()),
+        ):
+            if not axis.get_visible() or _names_items(axis) or (name, id(ax)) in reported:
+                continue
+            ticks = context.scene.ticks.get(axis, ())
+            off = _ends_off_ticks(axis, ticks, pixels * 72.0 / context.fig.dpi)
+            if not off:
+                continue
+            reported.update((name, id(sibling)) for sibling in shared.get_siblings(ax))
+            values = " and ".join(f"{value:g}" for value in off)
+            noun, verb = ("limits", "are") if len(off) > 1 else ("limit", "is")
+            yield (
+                f"{owner} {name} axis",
+                f"{noun} {values} {verb} not at a major tick; a continuous axis starts and ends"
+                " on one, as mpp.auto_ticks sets it",
+            )
+
+
 def _check_layout_engine(context: _Context) -> Iterator[tuple[str, str]]:
     """Report a tight or constrained layout engine on the figure."""
     engine = context.fig.get_layout_engine()
@@ -938,6 +1041,7 @@ _CHECKS: Mapping[str, _Check] = {
     "spine-width": _check_spine_width,
     "open-spines": _check_open_spines,
     "legend-frame": _check_legend_frame,
+    "axis-ends": _check_axis_ends,
     "layout-engine": _check_layout_engine,
     "round-inches": _check_round_inches,
     "off-canvas": _check_off_canvas,

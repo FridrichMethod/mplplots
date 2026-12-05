@@ -62,6 +62,7 @@ linear axis of numbers:
   2 always gets 3 (every 0.5 between 0 and 2), so minor ticks stay on round values. A spacing of 1
   gets every 0.25 with five visible major ticks and every 0.2 with four or fewer.
 - **Limits:** each axis starts and ends on a major tick, never on a bare stretch of axis line.
+  [`check_figure`](checking.md) reports an axis of numbers that does not (`axis-ends`).
   - A limit you leave unset moves out to the nearest major tick.
   - A limit you pass (`left`, `right`, `bottom`, or `top`, for example `bottom=0` for bar charts)
     is kept exactly, and the tick spacing is chosen so that it is a major tick too: `right=7`
