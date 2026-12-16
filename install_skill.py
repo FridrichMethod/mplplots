@@ -19,6 +19,9 @@ from http.client import HTTPException
 from pathlib import Path
 from urllib.request import urlopen
 
+if sys.version_info < (3, 11):  # noqa: UP036 - This download bypasses the package metadata.
+    sys.exit("mplplots: the skill installer needs Python 3.11 or newer")
+
 REPOSITORY = "https://github.com/FridrichMethod/mplplots.git"
 RAW = "https://raw.githubusercontent.com/FridrichMethod/mplplots"
 FILES = ("SKILL.md", "references/style-guide.md")
@@ -136,17 +139,28 @@ def _workspace(home: Path, client: str) -> Iterator[Path]:
     except FileExistsError as error:
         _exists(work, directory=True)
         raise Busy(f"check for an active or interrupted installation at {work}") from error
+    owned = work.lstat()
     try:
         yield work
     finally:
+        if not _exists(base, directory=True) or not os.path.samestat(owned, work.lstat()):
+            raise Conflict(f"installer directory changed at {work}")
         # Preserve the previous copy if a failed switch could not be undone.
         if not (work / "previous").exists():
             shutil.rmtree(work)
 
 
+def _target(work: Path) -> Path:
+    """Recheck the parents after downloading and before switching directories."""
+    skills = work.parent / "skills"
+    for path in (work.parent, work, skills):
+        if not _exists(path, directory=True):
+            raise Conflict(f"directory disappeared at {path}")
+    return skills / "mplplots"
+
+
 def _replace(work: Path, commit: str, documents: dict[str, bytes]) -> None:
     """Publish a complete directory and restore the previous copy on failure."""
-    target = work.parent / "skills/mplplots"
     previous = work / "previous"
     staged = work / "new"
     (staged / "references").mkdir(parents=True)
@@ -157,6 +171,7 @@ def _replace(work: Path, commit: str, documents: dict[str, bytes]) -> None:
         hashes[name] = hashlib.sha256(data).hexdigest()
     receipt = json.dumps({"commit": commit, "sha256": hashes}, sort_keys=True)
     (staged / RECEIPT).write_text(receipt + "\n", encoding="utf-8")
+    target = _target(work)
     if _exists(target, directory=True):
         target.rename(previous)
     try:
@@ -179,7 +194,7 @@ def install(home: Path, clients: tuple[str, ...]) -> None:
         commit, documents = download()
         pending = []
         for work in workspaces:
-            target = work.parent / "skills/mplplots"
+            target = _target(work)
             if _check_destination(target, documents):
                 print(f"unchanged  {target}")
             else:

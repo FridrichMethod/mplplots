@@ -203,3 +203,29 @@ def test_edit_during_staging_survives_switch(
     assert installer.main() == 3
     assert (target / "notes").read_text() == "mine"
     assert (target / "SKILL.md").read_bytes() == DOCUMENTS["SKILL.md"]
+
+
+@pytest.mark.parametrize("component", [".codex", ".codex/skills"])
+def test_redirected_parent_during_download_is_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, component: str
+) -> None:
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    # A different client root may even have its own in-flight installation.
+    other_work = elsewhere / ".mplplots-install"
+    other_work.mkdir()
+    (other_work / "note").write_text("mine")
+    (elsewhere / "skills").mkdir()
+
+    def redirect() -> tuple[str, dict[str, bytes]]:
+        parent = tmp_path / component
+        parent.rename(tmp_path / "original")
+        parent.symlink_to(elsewhere, target_is_directory=True)
+        return COMMIT, DOCUMENTS
+
+    monkeypatch.setattr(installer, "download", redirect)
+    with pytest.raises(installer.Conflict):
+        installer.install(tmp_path, ("codex",))
+    assert (other_work / "note").read_text() == "mine"
+    assert not (elsewhere / "skills/mplplots").exists()
+    assert not (elsewhere / "mplplots").exists()
