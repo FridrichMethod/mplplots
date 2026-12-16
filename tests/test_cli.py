@@ -71,6 +71,22 @@ def test_install_one_client_with_rules(tmp_path: Path) -> None:
     assert not (tmp_path / ".agents").exists()
 
 
+def test_codex_only_check_compares_the_guide_and_preserves_project_rules(tmp_path: Path) -> None:
+    instructions = tmp_path / "AGENTS.md"
+    instructions.write_text("Project instructions\n", encoding="utf-8")
+    args = ("--client", "codex")
+    assert install(tmp_path, *args) == 0
+    assert install(tmp_path, *args, "--check") == 0
+    guide = tmp_path / CODEX / "references" / "style-guide.md"
+    guide.write_text("Older guide\n", encoding="utf-8")
+    assert install(tmp_path, *args, "--check") == 1
+    assert guide.read_text(encoding="utf-8") == "Older guide\n"
+    assert install(tmp_path, *args) == 0
+    assert guide.read_text(encoding="utf-8") == GUIDE
+    assert instructions.read_text(encoding="utf-8") == "Project instructions\n"
+    assert not (tmp_path / ".claude").exists()
+
+
 def test_codex_gets_a_hint_instead_of_a_rules_file(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

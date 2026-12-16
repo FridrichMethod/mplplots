@@ -6,6 +6,19 @@ All notable changes to mplplots are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The standalone `install_skill.py` installs and updates the Personal figure skill for
+  Codex and Claude Code from a single revision of `main`. The installed files work without
+  a local checkout. The installer preserves local edits and refuses links.
+
+### Changed
+
+- The `mplplots` skill now distinguishes creating, restyling and reviewing figures. It includes
+  a runnable single-column example with simulated replicates, checks for both Arial faces and
+  guidance for checking the saved figure at print size. The style guide clarifies axis limits,
+  reference drawing order and uncertainty labels. The packaged styles are unchanged.
+
 ## [0.6.0] - 2026-12-04
 
 The style checker reports a continuous axis that starts or ends between major ticks, and the

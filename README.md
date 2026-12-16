@@ -43,8 +43,8 @@ Both images are shown at the same scale: Matplotlib's default 6.4 by 4.8 in canv
 - **[A style check](docs/checking.md).** `assert_figure` fails on off-style text sizes and fonts,
   framed legends, and text that runs off the canvas, and warns about stray spines and overlapping
   labels.
-- **[Agent-ready](docs/coding-agents.md).** A skill and the style guide for Claude Code and Codex,
-  installed with `mplplots install-skill`, and a rules snippet for a project's agent instructions.
+- **[Agent skill](docs/coding-agents.md).** Give Codex and Claude Code the Personal style guide
+  and a workflow for creating, restyling and reviewing publication figures.
 
 ## Installation
 
@@ -58,6 +58,15 @@ release, install its tag:
 [`CHANGELOG.md`](CHANGELOG.md) lists what each release changed. Install Arial for final figures;
 without it the styles fall back to a similar font without warnings (see
 [Fonts](docs/styles.md#fonts)).
+
+### Agent skill
+
+For all projects, download [install_skill.py](https://raw.githubusercontent.com/FridrichMethod/mplplots/main/install_skill.py)
+from `main` and run `python3 -I -B install_skill.py --client all` (Windows uses `python`).
+Rerun the downloaded installer to update. It needs Git and Python 3.11+ and writes regular
+files in `~/.codex/skills/mplplots/` and `~/.claude/skills/mplplots/`. Each project still
+needs the Python package for plotting. For a single project, use
+`mplplots install-skill --project .`. See [installation and usage](docs/coding-agents.md).
 
 ## Quick start
 

@@ -1,15 +1,15 @@
 ## Figures
 
-Figures use the Personal style of mplplots. Use the `mplplots` skill to create, restyle or
-review a figure, and follow these steps:
+Use the `mplplots` skill for static Matplotlib and Seaborn figures in the Personal style.
+Preserve data, units and statistics when restyling. Review only means reporting without edits.
 
-1. `import mplplots as mpp` and `mpp.use()` before the first figure is created.
-2. Take named colors from the project's palette module of `ColorPair` roles; if there is none,
-   create it with a `check_palette` test. A figure colored only by color maps needs no palette.
-3. Lay the figure out in round inches with `mpp.grid_inches` or `mpp.add_axes_inches`.
-4. Draw with the style's text and marks: no `fontsize` or `fontweight`, variables as math text.
-   Then call `mpp.auto_ticks(ax)` on each panel.
-5. Run `mpp.assert_figure(fig)` and fix what it reports; pass `ignore` only with a stated reason.
-6. Save with `mpp.save_figure(fig, path, caption=...)`, then look at the PNG.
+1. `import mplplots as mpp` and call `mpp.use()` before creating the figure.
+2. Reuse the project's `ColorPair` palette or create one with a `check_palette` test for named
+   colors. Colormap-only figures need no palette.
+3. Plan the final print width in inches with `mpp.grid_inches` or `mpp.add_axes_inches`.
+4. Keep Arial Regular 8 pt and math text for variables. Call `mpp.auto_ticks(ax)` after plotting
+   ordinary panels. See L2, L10 and L12 for exceptions.
+5. Run `mpp.assert_figure(fig, warnings_as_errors=True)` for final figures. Explain any waiver.
+6. Use `mpp.save_figure(fig, stem, caption=...)` and inspect the PNG at print size.
 
 The full rules are in the skill's `references/style-guide.md`, also printed by `mplplots guide`.

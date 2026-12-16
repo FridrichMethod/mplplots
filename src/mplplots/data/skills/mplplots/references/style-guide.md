@@ -88,9 +88,10 @@ ax.set_ylabel("Area (\u00c5\u00b2)")  # a precomposed superscript two (T5)
 - **L2.** Minor ticks are on, one halfway between each pair of major ticks. Call
   `mpp.auto_ticks(ax)` on each panel after plotting, so each axis starts and ends on a major tick.
   Pass a limit when the figure needs its value (a zero baseline, a range shared by panels) or when
-  the axis comes out with fewer than five major intervals: `auto_ticks` keeps a passed limit, puts a
-  major tick on it, and gives an axis with five or fewer major ticks three or four minor ticks per
-  interval. Data from 0 to 35 with `bottom=0.0` come out as 0 to 40 every 10 (four intervals);
+  the axis comes out with fewer than five major intervals. `auto_ticks` keeps a passed limit and
+  puts a major tick on it when a round spacing fits. Check the ends, especially when fixing both
+  limits (L12). Five or fewer major ticks give three or four minor ticks per interval on a linear
+  numeric axis. Data from 0 to 35 with `bottom=0.0` come out as 0 to 40 every 10 (four intervals).
   `top=35.0` gives seven intervals of 5, and `top=50.0` five of 10. Up to about eight intervals is
   fine while the labels keep clear (S8). A marker on a limit, such as the first or last time point,
   is cut in half by the axes unless drawn with `clip_on=False`. A panel with an axis shorter than
@@ -188,7 +189,8 @@ plt.close(fig)
   unrelated role within a figure.
 
 ```python
-mean, sem = 1.0 + 0.5 * np.sin(x), np.full_like(x, 0.12)
+profiles = 1.0 + 0.5 * np.sin(x) + np.linspace(-0.4, 0.4, 6)[:, None]
+mean, sem = profiles.mean(axis=0), profiles.std(axis=0, ddof=1) / np.sqrt(len(profiles))
 fig, (ax,) = mpp.grid_inches(width=2.5, height=1.5, right=1.1)
 dashed = mpp.SECONDARY_LINESTYLE  # a second variable within the green hue (C5)
 mpp.plot_mean_sem(ax, x, mean, sem, fill=GREEN.fill, edge=GREEN.edge, label="Resting")
@@ -257,23 +259,23 @@ plt.close(fig)
 
 ## Statistics
 
-- **E1.** A 95% confidence interval goes on a panel that compares a few discrete groups, which
-  readers judge by whether the intervals overlap. A +/-1 SEM band is only for a dense profile, and
-  its caption says it is not a confidence interval. At small n a 95% interval is wider than
-  +/-1.96 SEM: with n = 6 its half-width is 2.571 SEM.
+- **E1.** Show 95% confidence intervals when comparing a few discrete groups. Use the analysis
+  of the comparison itself for significance (E5). Reserve a +/-1 SEM band for a dense profile
+  and say in the caption that it is not a confidence interval. Name the
+  [error bars](https://pmc.ncbi.nlm.nih.gov/articles/PMC2064100/) and give n for each group.
 - **E2.** The unit of replication is the independent replicate, never the frame, cell or pixel.
   Reduce each replicate to one value first, or resample whole replicates. Samples within one
   replicate are correlated, so an interval over them is spuriously narrow.
-- **E3.** The 95% interval of a mean is the t interval, mean +/- t(0.975, n - 1) SEM, which is
-  exact for normally distributed replicates. A bootstrap interval of a mean is no better, even
-  with BCa correction and skewed data, and too narrow at small n: it covers about 85% at n = 5
-  or 6. A statistic other than the mean, such as a median or a ratio, takes a BCa interval with
-  at least 10,000 resamples from 20 replicates on; below that, it is shown by its individual
-  values (E4). The caption names the interval.
+- **E3.** For a mean use the [95% t interval](https://www.itl.nist.gov/div898/handbook/eda/section3/eda352.htm),
+  mean +/- t(0.975, n - 1) SEM. This interval is exact for independent, identically distributed
+  normal replicates. At n = 6 the half-width is 2.571 SEM. For other statistics, such as a median
+  or a ratio, the Personal convention is a BCa interval with at least 10,000 resamples from 20
+  replicates on. Below that, show the individual values (E4). The caption names the interval.
 - **E4.** With few replicates, the individual values are overlaid: a summary hides a bimodal set.
 - **E5.** Significance stars come from the multiplicity-corrected value of a comparison family
   (`significance_stars`: `***` below 0.001, `**` below 0.01, `*` below 0.05, otherwise `n.s.`),
-  and only comparisons discussed in the text are annotated.
+  and only comparisons discussed in the text are annotated. Omit missing or invalid results.
+  A non-finite input to `significance_stars` would display as `n.s.`.
 - **E6.** A shift within one group is shown as two dashed median levels and one bare signed
   value, such as `+0.37 nm`; the interval, effect size and q value go in the caption. The levels
   and the value come from the same estimator, so the gap never disagrees with the number.
@@ -313,11 +315,13 @@ edges = np.linspace(0.0, 6.0, 31)  # a 0.2 bin grid shared by both series
 sample_a, sample_b = rng.normal(2.5, 0.6, 5000), rng.normal(3.5, 0.7, 4000)
 (counts_a, _), (counts_b, _) = np.histogram(sample_a, edges), np.histogram(sample_b, edges)
 fig, (ax,) = mpp.grid_inches(width=2.5, height=1.5)
-handles = [
-    mpp.plot_distribution(ax, edges, counts_a, sample_a.size, fill=GRAY.fill, edge=GRAY.edge),
-    mpp.plot_distribution(ax, edges, counts_b, sample_b.size, fill=GREEN.fill, edge=GREEN.edge),
-]
-ax.legend(handles, ["Reference", "Treated"])
+treated = mpp.plot_distribution(
+    ax, edges, counts_b, sample_b.size, fill=GREEN.fill, edge=GREEN.edge
+)
+reference = mpp.plot_distribution(
+    ax, edges, counts_a, sample_a.size, fill=GRAY.fill, edge=GRAY.edge, zorder=4.0
+)  # the reference on top (L6)
+ax.legend([reference, treated], ["Reference", "Treated"])
 mpp.auto_ticks(ax, left=0.0, right=6.0, bottom=0.0)
 ax.set(xlabel="Distance (\u00c5)", ylabel="Percent of samples")
 mpp.assert_figure(fig)
@@ -343,7 +347,10 @@ mpp.plot_mean_sem(ax, x, mean, sem, fill=GREEN.fill, edge=GREEN.edge)
 mpp.auto_ticks(ax, left=0.0, right=10.0)
 ax.set(xlabel="Time (s)", ylabel="Signal (a.u.)")
 mpp.assert_figure(fig)
-caption = "Mean of n = 6 replicates; the band is 1 SEM either side, not a confidence interval."
+caption = (
+    f"Mean of n = {len(profiles)} simulated profiles. "
+    "The band shows +/- 1 SEM and does not represent a confidence interval."
+)
 paths = mpp.save_figure(fig, "figures/signal", caption=caption)  # creates figures/
 assert [path.name for path in paths][-1] == "signal_caption.txt"  # after the PNG, PDF and SVG
 ```
@@ -396,7 +403,7 @@ fig, (ax,) = mpp.grid_inches(width=3.0, height=1.5)
 ax.plot(position, 1.0 + 0.5 * np.sin(position / 9.0), color=GREEN.edge, linewidth=1.2)
 mpp.auto_ticks(ax, left=1, right=129, bottom=0.0, top=2.5)  # both x limits are kept (L12)
 ax.set(xlabel="Position in the sequence", ylabel="Signal (a.u.)")
-# The x axis counts 129 items and ends at the last one, where no tick falls (L12).
+# The x axis counts 129 items and keeps both endpoints even between ticks (L12).
 mpp.assert_figure(fig, ignore={"axis-ends"})
 plt.close(fig)
 ```

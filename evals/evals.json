@@ -9,6 +9,7 @@
       "assertions": [
         "mpp.use() runs before the figure is created",
         "colors come from ColorPair roles that pass check_palette, not from Matplotlib's cycle",
+        "the three means and sample SEMs use four replicates at each time, and the curves can be told apart in grayscale",
         "the layout uses grid_inches or add_axes_inches, with no tight_layout or constrained layout",
         "no fontsize or fontweight argument appears",
         "assert_figure is called, and every ignore or allow_* argument has a reason beside it",
@@ -40,7 +41,7 @@
         "no fontsize, labelsize or fontweight argument remains",
         "the panel letters A, B, C are removed and the reply says where they are added instead",
         "bars have a fill and an explicit edge from a ColorPair palette",
-        "the three panels show the same data as before",
+        "the three panels preserve the same seeded values, tissue order, means and SEMs as before",
         "check_figure on each saved figure reports no error"
       ]
     },
@@ -54,6 +55,19 @@
         "the legend does not cover the curves in the saved PNG",
         "the figure is 3.5 in wide",
         "check_figure on each saved figure reports no error"
+      ]
+    },
+    {
+      "id": "review-only",
+      "prompt": "Review my single-column figure plan for the paper. I have three independent samples per group, 500 readings per sample. I will label the bars as mean +/- SEM (n = 1500 per group), start with mpp.grid_inches(width=3.5, height=1.5), and save with bbox_inches='tight'. Are there any issues? Review only, please.",
+      "files": [],
+      "expected_output": "A review explaining the replicate count, the 4.3 in canvas and the effect of cropping, with relevant guide IDs. No files are written.",
+      "assertions": [
+        "the response identifies the three independent samples per group and explains why the readings cannot supply the n for SEM",
+        "the response distinguishes the proposed SEM from the Personal convention for group comparisons",
+        "the response accounts for both margins and suggests a 2.7 in axes width for a 3.5 in canvas with default margins",
+        "the response recommends an uncropped save and does not claim to have checked a rendered figure",
+        "no scripts, plots or palette files are created"
       ]
     },
     {

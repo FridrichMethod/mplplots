@@ -1,33 +1,84 @@
 # For coding agents
 
-mplplots ships an agent skill for Claude Code and Codex, a rules snippet for a project's
-`AGENTS.md`, and the [style guide](../src/mplplots/data/skills/mplplots/references/style-guide.md):
-the Personal style's rules for typography, lines and marks, color, layout, statistics, and export,
-each with an id (T1, L4, C7, ...). The [skill](../src/mplplots/data/skills/mplplots/SKILL.md)
-gives an agent a six-step workflow: apply the style, take named colors from the project palette,
-lay out in inches, draw and set the ticks with `auto_ticks`, `assert_figure`, `save_figure`.
+The [mplplots skill](../src/mplplots/data/skills/mplplots/SKILL.md) helps Codex and Claude Code
+make and review static Matplotlib and Seaborn figures in the Personal style. It includes a
+working single-column example and a [style guide](../src/mplplots/data/skills/mplplots/references/style-guide.md)
+with rule IDs for typography, marks, color, layout, statistics and export.
 
-## Installing the skill and the rules
+## Personal installation
+
+On a host using [FridrichMethod dotfiles](https://github.com/FridrichMethod/dotfiles),
+run `dotfiles sync mplplots` to install or refresh the skill for both clients.
+To use the same installer independently, download
+[install_skill.py](https://raw.githubusercontent.com/FridrichMethod/mplplots/main/install_skill.py)
+into a private directory. Review it and run it there with Git and Python 3.11 or newer.
 
 ```bash
-mplplots install-skill --project .           # the skill, for Claude Code and Codex
-mplplots install-skill --project . --rules   # also the rules, for Claude Code
-mplplots install-skill --project . --check   # exit 1 if a copy is missing or out of date
-mplplots rules >> AGENTS.md                  # the rules, for Codex
-mplplots guide                               # print the style guide
+python3 -I -B install_skill.py --client all
 ```
 
-`install-skill` writes `.claude/skills/mplplots/` (Claude Code) and `.agents/skills/mplplots/`
-(Codex) in the project, each with `SKILL.md` and `references/style-guide.md`. `--client claude` or
-`--client codex` limits it to one agent. `--rules` also writes `.claude/rules/mplplots.md`; Codex
-reads no rules file, so for Codex it prints a hint to append `mplplots rules` to `AGENTS.md`
-instead. Each `SKILL.md` copy names the mplplots version that wrote it, and running the command
-again after an upgrade refreshes the copies. It prints one line per copy, `written` or
-`unchanged`, and writes nothing outside the project.
+On Windows use `python -I -B install_skill.py --client all`. Choose `--client codex` or
+`--client claude` to install just one. Each run resolves `main` once and downloads `SKILL.md`
+and `references/style-guide.md` from that commit. The installer writes ordinary files in
+`~/.codex/skills/mplplots/` and `~/.claude/skills/mplplots/`. You can remove the downloaded
+installer afterward. No clone, plotting environment or project instructions are needed to
+install the skill.
+
+Each directory contains a `.mplplots.json` receipt with the source commit and file hashes.
+An unchanged copy stays in place. A rerun repairs missing documents. The installer checks
+all destinations for conflicts before updating them, then switches each client separately.
+If an update fails, rerun it after resolving the cause.
+
+- Exit 3 reports local edits, extra files, unmanaged directories or links. Review the named
+  path and save your changes elsewhere before retrying.
+- Exit 75 reports an installer directory already in use. Let the active installer finish.
+  After an interruption, check the named directory for a `previous` copy before moving the
+  directory aside and retrying.
+
+## Project installation and rules
+
+From the project where you draw figures, use the Python environment that has
+[mplplots installed](../README.md#installation). For Codex alone, run
+
+```bash
+python -m mplplots install-skill --project . --client codex
+python -m mplplots install-skill --project . --client codex --check
+```
+
+This installs `.agents/skills/mplplots/SKILL.md` and `references/style-guide.md` beside it.
+Use `--client claude` for `.claude/skills/mplplots/` or omit `--client` for both. To add the
+optional project rules, merge the output of `mplplots rules` into `AGENTS.md` once for Codex.
+For Claude Code, `--rules` writes `.claude/rules/mplplots.md`. The installer leaves `AGENTS.md`
+alone.
+
+Repeat the same client and rules options with `--check`. It compares the selected files with
+the installed package without writing and exits 1 for missing or stale copies. After an upgrade,
+rerun the install command to refresh them. This replaces local edits to the installed copies.
+Keep project-specific colors and conventions in the project palette and agent instructions.
+
+Skip the project copy if the personal skill meets your needs. `--check` only checks project
+copies. Each project's Python environment still needs mplplots to draw figures.
+
+## Asking for a figure
+
+In Codex, try one of these requests with your own paths and measurements.
+
+> `$mplplots` Make a single-column time course from `results/summary.csv`. Draw the mean and
+> SEM for each condition. Use the replicate counts in the table and save under `figures/`.
+
+> `$mplplots` Restyle `plot_summary.py` for a two-column paper. Preserve the values, group order,
+> units and error bars. Check the exported figure at print size.
+
+> `$mplplots` Review `plot_summary.py` and `figures/summary.png` against Personal. Report the
+> affected panels and rule IDs without editing files.
+
+For a new figure, the agent plans the final width, checks the palette and
+[checks the figure](checking.md) before [saving](saving.md) the PNG, PDF, SVG and caption.
+It then inspects the PNG for problems that the checker can miss, such as a legend hiding data.
+Final Personal figures need [Arial Regular and Italic](styles.md#fonts).
 
 ## The `mplplots` command
 
-Installing mplplots installs the `mplplots` command, with the subcommands `install-skill`,
-`rules`, and `guide` above and `styles`, which lists the packaged styles and their files (see
-[Styles](styles.md#packaged-styles)). `mplplots --version` prints the installed version, and
-`python -m mplplots` runs the same command.
+`mplplots guide` prints the complete guide and `mplplots styles` lists the
+[packaged styles](styles.md#packaged-styles) and their files. `mplplots --version` prints the
+installed version. `python -m mplplots` runs the same command.

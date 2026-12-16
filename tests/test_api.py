@@ -22,7 +22,6 @@ PUBLIC = (
     "prism_style", "save_figure", "set_palette", "significance_stars", "style_path",
     "suptitle_inches", "use",
 )  # fmt: skip
-DOCUMENTS = ("SKILL.md", "references/style-guide.md")
 PYTHON_BLOCK = re.compile(r"^```python\n(.*?)^```", re.MULTILINE | re.DOTALL)
 TOOLKIT_MODULES = (styles, colors, layout, export, plots, check)
 
@@ -82,14 +81,27 @@ def test_a_personal_figure_from_the_toolkit_checks_clean_and_saves(tmp_path: Pat
     ]  # fmt: skip
 
 
-@pytest.mark.parametrize("document", DOCUMENTS)
-def test_documented_examples_run(
-    document: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.chdir(tmp_path)
+def run_documented_examples(document: str, namespace: dict[str, object]) -> None:
     text = (files("mplplots") / "data" / "skills" / "mplplots" / document).read_text("utf-8")
     blocks = PYTHON_BLOCK.findall(text)
     assert blocks
-    namespace = {"plt": plt, "np": np, "mpp": mpp}
     for block in blocks:
         exec(compile(block, document, "exec"), namespace)
+
+
+def test_style_guide_examples_run_in_order(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    run_documented_examples("references/style-guide.md", {"plt": plt, "np": np, "mpp": mpp})
+
+
+def test_skill_example_stands_alone_and_saves_at_single_column_width(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    # The agent should be able to copy the example into a fresh script without a preamble.
+    run_documented_examples("SKILL.md", {})
+    (png,) = (tmp_path / "figures").glob("*.png")
+    assert plt.imread(png).shape[1] == mpp.COLUMN_WIDTHS["single"] * 600
+    for suffix in (".pdf", ".svg"):
+        assert png.with_suffix(suffix).stat().st_size > 0
+    assert png.with_name(f"{png.stem}_caption.txt").read_text(encoding="utf-8").strip()

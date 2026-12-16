@@ -1,122 +1,130 @@
 ---
 name: mplplots
-description: Use when creating, restyling or reviewing Matplotlib or Seaborn figures in a project that has mplplots installed, including publication figures, multi-panel layouts, color choices, statistics panels and figure export to PNG, PDF or SVG.
+description: Create, restyle or review publication-quality Matplotlib and Seaborn figures with mplplots and its Personal style. Use for static paper figures, multi-panel layouts, palette choices, uncertainty displays and print-size PNG, PDF or SVG export in projects using mplplots. Skip interactive Plotly, Bokeh and Altair views.
 ---
 
-# mplplots
+# Publication figures with mplplots
 
-mplplots holds the Personal figure style: a Matplotlib style file, a toolkit that lays figures
-out in inches and saves them, and a checker that turns the style rules into code. A figure is
-done when `mpp.assert_figure(fig)` passes and its saved PNG looks right at print size.
+Start with the comparison the reader needs to make, the data that support it and the final
+print width. Read the relevant sections of the [Personal style guide](references/style-guide.md)
+for the rules and runnable examples. Cite their IDs when reviewing a figure.
 
-The rules behind each step, each with an id (T1, L4, C7, S5, ...), are in
-`references/style-guide.md` beside this file. Read its section for the kind of panel at hand
-(typography, lines and marks, color, layout, statistics, export) before drawing it.
+- **Create.** Read the project's results, units, existing figures and palette. If asked to
+  summarize observations, separate that calculation from drawing. Establish the independent
+  replicate and sample size for each group or time before showing uncertainty. Flag missing
+  units, denominators or uncertainty definitions instead of guessing (E1-E5, X5).
+- **Restyle.** Preserve the values, transformations, group order, units and meaning of error
+  bars. Check them against the original. Flag any conflict with a statistical convention and
+  explain which quantity the original shows. When removing panel letters, tell the user they
+  are added during manuscript assembly (S6).
+- **Review only.** Leave files untouched. Inspect the source and the existing render. If a
+  live figure is available, run `mpp.check_figure(fig)` before it closes. Report the panel,
+  rule, impact and suggested fix. For an image alone, say which properties could not be verified.
 
-## When to use
-
-- Creating a figure or a multi-panel figure for a paper, a poster or a report.
-- Restyling an existing Matplotlib or Seaborn figure, or its script, to the Personal style.
-- Reviewing a figure or a figure script against the style rules.
-
-Not for interactive or web plots (Plotly, Bokeh, Altair), which the style does not reach.
-
-## Setup check
+## Check the project environment
 
 ```bash
-python -m mplplots --version  # "mplplots X.Y.Z"; "No module named mplplots": not installed here
-python -c "import matplotlib.font_manager as fm; print({f.style for f in fm.fontManager.ttflist if f.name == 'Arial'})"
+python -m mplplots --version
+python -c "from matplotlib import font_manager as fm; print({(f.style, f.weight) for f in fm.fontManager.ttflist if f.name == 'Arial'})"
 ```
 
-The second command prints a set with `'normal'` and `'italic'` when Arial Regular and Italic are
-installed. Without them the text falls back to an Arial-like font and `check_figure` reports
-`font-fallback`: acceptable for a draft, not for a final figure. After installing fonts, delete
-Matplotlib's cache directory (`matplotlib.get_cachedir()`) so it finds them.
-`mplplots install-skill --project . --check` reports a copy of this skill that is out of date.
+Use the project's Python environment and dependency instructions. A user-level skill can
+be available even when the [package](https://github.com/FridrichMethod/mplplots) is missing.
+Check the installed API with `help(mpp.grid_inches)` or the corresponding function.
 
-## Workflow
+Personal needs Arial Regular and Italic (`normal` and `italic` at weight 400). The checker
+detects a missing family but can miss a missing face. Register available font files with
+`mpp.add_custom_fonts(*paths)` in the plotting process. Label fallback renders as drafts.
+`python -m mplplots styles` locates the installed style files. If the user requests
+GraphPadPrism, use `mpp.use("GraphPadPrism")` and pass `style="GraphPadPrism"` to the checker.
+Its own font sizes, bold faces and tick settings apply.
 
-1. `import mplplots as mpp` and `mpp.use()`, before the first figure is created.
-2. Take named colors (lines, bars, groups) from the project's palette module of `ColorPair`
-   roles. If the project has none, create one with a `check_palette` test (guide: "A project
-   palette"). A figure colored only by color maps (C8) needs no palette.
-3. Lay the figure out in round inches with `mpp.grid_inches` or `mpp.add_axes_inches`.
-4. Draw, following the text and mark rules: no `fontsize` or `fontweight`, variables as math
-   text, explicit line widths when curves share a panel, reference lines with `REFERENCE_LINE`.
-   Then call `mpp.auto_ticks(ax)` on each panel, with limits that leave five or more major
-   intervals (L2).
-5. `mpp.assert_figure(fig)`; fix what it reports, and pass `ignore` only with a stated reason.
-6. `mpp.save_figure(fig, path, caption=...)`, then look at the PNG.
+## Build a Personal figure
+
+1. `import mplplots as mpp` and call `mpp.use()` before creating the figure. Skip Seaborn theme
+   calls. Keep every label, title and legend at Arial Regular 8 pt. Omit `fontsize` and
+   `fontweight`. Use math text for variables and formulas, upright units, and escaped characters
+   for symbols in names (T1-T7).
+2. Reuse named `ColorPair` roles from the project palette. If missing, create the module and
+   its `check_palette` test as in "A project palette". A figure using only colormaps needs
+   neither. Add dashes, markers or other cues so series remain distinct in grayscale (C1-C9).
+3. Budget the full width, including margins, gaps and color bars. The `single`, `onehalf` and
+   `double` presets are 3.5, 5 and 7 in. `grid_inches(width=...)` sets each column's **axes width**.
+   For asymmetric panels use `figure_size` and `add_axes_inches`. Keep axes, margins, legend
+   and title anchors on the 0.05 in grid. Avoid automatic layout and cropping. Leave panel
+   letters for manuscript assembly (S1-S8).
+4. Draw the data, then use `mpp.auto_ticks(ax)` on ordinary panels. Aim for at least five
+   major intervals without clipping data or uncertainty. Set custom category labels last.
+   See L2, L10 and L12 for short axes, color bars and item counts.
+5. Inspect `mpp.check_figure(fig)` and fix reported issues. For final figures run
+   `mpp.assert_figure(fig, warnings_as_errors=True)`. Explain each intentional `ignore` or
+   `allow_*` beside the call. Check all panels before ignoring a rule for the whole figure.
+6. Call `mpp.save_figure(fig, stem, caption=...)` with no extension. It writes an uncropped
+   600 dpi PNG, PDF, SVG and caption, then closes the figure. Inspect the saved result (X1-X5).
+
+## Choose the marks
+
+| Panel | Personal conventions | Guide |
+| --- | --- | --- |
+| Profile | `plot_mean_sem` for mean +/- 1 SEM. Draw the reference series last with higher `zorder`. Use `REFERENCE_LINE` for a threshold. | L4-L6, E1-E2 |
+| Group comparison | Show individual values for small samples. Use 95% t intervals for means. Pass only valid, corrected values to `significance_stars`. Give bars explicit borders. | L8, E1-E5 |
+| Distribution | Pass common bin edges, counts and the original denominator to `plot_distribution`. Use the returned legend proxy. | E7 |
+| Dense scatter or heat map | Rasterize dense marks without subsampling. Give each color bar its own `cax` in inches, a 0.6 pt outline and 2.5 pt major ticks. | L7, L10-L11, C8 |
+| Shared axes | Use `add_shared_ylabel` after drawing and the bottom panel's `set_xlabel`. Keep comparable scales consistent. | S4, S7 |
+
+## Single-column example
+
+The simulated profiles illustrate the layout. Replace them with project results and import the
+project palette when adapting the example.
 
 ```python
 import numpy as np
 
 import mplplots as mpp
 
-mpp.use()  # 1
-
-# 2: in a project this is `from <package>.palette import PALETTE`; two stand-in roles here.
-PALETTE = {
-    "reference": mpp.ColorPair(fill="#cccccc", edge="#7a7a7a"),
-    "treated": mpp.ColorPair(fill="#c7e9c0", edge="#4f9d58"),
+mpp.use()
+palette = {
+    "Reference": mpp.ColorPair(fill="#cccccc", edge="#7a7a7a"),
+    "Treated": mpp.ColorPair(fill="#c7e9c0", edge="#4f9d58"),
 }
-assert mpp.check_palette(PALETTE) == []
-reference, treated = PALETTE["reference"], PALETTE["treated"]
+assert not mpp.check_palette(palette)
 
-fig, (ax,) = mpp.grid_inches(width=2.5, height=1.5)  # 3: 2.5 by 1.5 in axes, default margins
+t = np.linspace(0.0, 10.0, 101)
+rates = np.array([0.16, 0.22, 0.28, 0.34])[:, None]
+n = len(rates)
+profiles = {"Treated": np.exp(-rates * t), "Reference": np.exp(-2 * rates * t)}
+summaries = {
+    name: (values.mean(axis=0), values.std(axis=0, ddof=1) / np.sqrt(n))
+    for name, values in profiles.items()
+}
 
-t = np.linspace(0.0, 10.0, 101)  # 4
-slow, fast = np.exp(-t / 4.0), np.exp(-t / 2.0)
-slow_sem, fast_sem = 0.04 * slow, 0.04 * fast
-mpp.plot_mean_sem(ax, t, slow, slow_sem, fill=treated.fill, edge=treated.edge, label="Treated")
-mpp.plot_mean_sem(
-    ax, t, fast, fast_sem, fill=reference.fill, edge=reference.edge, label="Reference", zorder=5.0
-)  # the reference series last and on top (L6)
-mpp.auto_ticks(ax, left=0.0, right=10.0, bottom=0.0, top=1.2)  # after plotting (L2)
+# 0.6 + 2.7 + 0.2 = 3.5 in. Reserve space above the axes for the legend.
+fig, (ax,) = mpp.grid_inches(width=2.7, height=1.5, top=0.35)
+for name, line, z in [("Treated", "-", 3), ("Reference", mpp.SECONDARY_LINESTYLE, 5)]:
+    pair = palette[name]
+    mean, sem = summaries[name]
+    mpp.plot_mean_sem(
+        ax, t, mean, sem, fill=pair.fill, edge=pair.edge, label=name, linestyle=line, zorder=z
+    )
+mpp.auto_ticks(ax, left=0.0, right=10.0, bottom=0.0, top=1.2)
 ax.set(xlabel="Time $t$ (s)", ylabel="Signal (a.u.)")
-ax.legend()
+mpp.legend_inches(ax, 1.95, 2.1, loc="center", ncols=2)
 
-mpp.assert_figure(fig)  # 5
-caption = "Mean of n = 4 replicates; bands are 1 SEM either side, not a confidence interval."
-paths = mpp.save_figure(fig, "figures/decay", caption=caption)  # 6: PNG, PDF, SVG, caption
+mpp.assert_figure(fig)  # This draft also runs without Arial.
+caption = (
+    f"Simulated decay. Lines show the mean of n = {n} replicates per condition. "
+    "Bands show +/- 1 SEM and do not represent confidence intervals."
+)
+paths = mpp.save_figure(fig, "figures/decay", caption=caption)
 ```
 
-`paths[0]` is the PNG. Open it and look at it at print size: text that collides or is cut off, a
-legend over the data, series that cannot be told apart without color.
+## Inspect and deliver
 
-## API by task
-
-Every name is importable from `mplplots`; `help(mpp.<name>)` gives the arguments.
-
-| Task | Names |
-| --- | --- |
-| Apply a style | `use`, `context`, `STYLES`, `DEFAULT_STYLE`, `style_path` |
-| Colors | `ColorPair`, `lighten`, `darken`, `contrast_ratio`, `check_palette` |
-| Alphas and line presets | `SCATTER_ALPHA`, `BAND_ALPHA`, `LINE_ALPHA`, `REFERENCE_LINE`, `SECONDARY_LINESTYLE` |
-| Figure and axes size | `grid_inches`, `figure_size`, `COLUMN_WIDTHS`, `add_axes_inches` |
-| Labels, legends, ticks | `add_shared_ylabel`, `legend_inches`, `align_legends_left`, `suptitle_inches`, `auto_ticks` |
-| Plot elements | `plot_mean_sem`, `plot_distribution`, `significance_stars`, `box_axes` |
-| Check a figure | `check_figure`, `assert_figure`, `Issue`, `StyleError`, `StyleWarning` |
-| Save | `save_figure` |
-| Fonts | `add_custom_fonts` |
-
-`plt.style.use("mplplots.styles.Personal")` applies the style without importing mplplots. On the
-command line, `mplplots styles` lists the packaged styles and their files, `mplplots guide`
-prints the style guide and `mplplots rules` prints the snippet for a project's `AGENTS.md`.
-
-## Common mistakes
-
-| Mistake | Result | Instead |
-| --- | --- | --- |
-| `mpp.use()` after the figure exists | The figure keeps the old look | Apply the style first |
-| `sns.set_theme()` or `sns.set_style()` | Seaborn replaces the style's settings | Call neither; Seaborn plots draw under the style |
-| `fontsize=` so that text fits | `font-size` error | Grow the axes or the figure (T1) |
-| `layout="tight"` or `layout="constrained"` | `layout-engine` error; axis lengths differ between figures | Margins in `grid_inches` (S2, S5) |
-| `fig.tight_layout()` | No `layout-engine` error, as the call leaves no engine behind; a `round-inches` warning, as the axes move off the inch grid | Margins in `grid_inches` (S2, S5) |
-| `fig.savefig` instead of `save_figure` | One format, a date stamp in the PDF and SVG, a crop under a local `savefig.bbox: tight` | `mpp.save_figure` (X1 to X4) |
-| A color left to Matplotlib | `default-color` warning | A role of the project palette (C1) |
-| Limits set by hand between major ticks | `axis-ends` warning | `mpp.auto_ticks(ax)`; an axis that counts items is a stated exception (L2, L12) |
-| A panel letter such as `"a"` or `"(b)"` | `panel-letter` warning | Letters go in at manuscript assembly (S6) |
-| `fig.supxlabel` for a shared x label | The label sits at the figure edge, far from the ticks | The bottom panel's `set_xlabel` (S7) |
-| A pasted superscript or U+2212 minus | `script-glyph` error, `unicode-minus` warning | `"$^2$"` math text and the ASCII `-` (T5, T6) |
-| `ignore=` without a comment | The next reader cannot tell a waiver from a bug | State the reason beside it (S3) |
+Open the saved PNG at the intended print width. Look for clipped marks, overlapping labels
+(including rotated text), legends over data and series that merge in grayscale. Move the legend
+with `legend_inches`, adjust margins or stack panels. When space is tight, explain how the
+layout keeps 8 pt text readable at the requested width. Recheck after changes.
+Compare the caption with the plotted quantities, units, sample sizes and interval definitions.
+Rerun the script with the same inputs and check that the output bytes match. Give the user
+the script, rerun command, output paths, final dimensions and any unresolved issues. Say if
+visual inspection or a reproducibility check was unavailable.
