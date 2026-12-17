@@ -19,6 +19,15 @@ from http.client import HTTPException
 from pathlib import Path
 from urllib.request import urlopen
 
+if sys.platform == "win32":
+    import msvcrt
+
+    LOCK_HELD = PermissionError
+else:
+    import fcntl
+
+    LOCK_HELD = BlockingIOError
+
 if sys.version_info < (3, 11):  # noqa: UP036 - This download bypasses the package metadata.
     sys.exit("mplplots: the skill installer needs Python 3.11 or newer")
 
@@ -35,7 +44,7 @@ class Conflict(Exception):
 
 
 class Busy(Exception):
-    """Another installer holds the working directory."""
+    """Another running installer holds the lock."""
 
 
 def download() -> tuple[str, dict[str, bytes]]:
@@ -81,6 +90,18 @@ def _exists(path: Path, *, directory: bool = False) -> bool:
     return True
 
 
+def _check_layout(root: Path) -> None:
+    """Refuse links and files that the installer does not create in a skill directory."""
+    for folder, allowed in (
+        (root, {"SKILL.md", "references", RECEIPT}),
+        (root / "references", {"style-guide.md"}),
+    ):
+        if _exists(folder, directory=True) and any(p.name not in allowed for p in folder.iterdir()):
+            raise Conflict(f"unexpected files in {folder}")
+    for name in (*FILES, RECEIPT):
+        _exists(root / name)
+
+
 def _check_destination(root: Path, documents: dict[str, bytes]) -> bool:
     """Return whether the install is current, refusing local or unowned content."""
     if not _exists(root, directory=True):
@@ -102,13 +123,7 @@ def _check_destination(root: Path, documents: dict[str, bytes]) -> bool:
     except (KeyError, TypeError, ValueError) as error:
         raise Conflict(f"invalid receipt at {receipt}") from error
 
-    for folder, allowed in (
-        (root, {"SKILL.md", "references", RECEIPT}),
-        (root / "references", {"style-guide.md"}),
-    ):
-        if _exists(folder, directory=True) and any(p.name not in allowed for p in folder.iterdir()):
-            raise Conflict(f"unexpected files in {folder}")
-
+    _check_layout(root)
     current = True
     for name in FILES:
         path = root / name
@@ -124,6 +139,43 @@ def _check_destination(root: Path, documents: dict[str, bytes]) -> bool:
 
 
 @contextmanager
+def _lock(path: Path) -> Iterator[None]:
+    """Hold a lock that the operating system releases even if this process is killed.
+
+    The file stays in place, because unlinking it would let two installers hold a lock.
+    """
+    _exists(path)
+    # A lock on NFS needs a writable descriptor.
+    flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
+    descriptor = os.open(path, flags, 0o600)
+    try:
+        try:
+            if sys.platform == "win32":
+                msvcrt.locking(descriptor, msvcrt.LK_NBLCK, 1)
+            else:
+                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except LOCK_HELD as error:
+            raise Busy(f"another installer is running and holds {path}") from error
+        yield
+    finally:
+        os.close(descriptor)
+
+
+def _remove_leftover(work: Path) -> None:
+    """Remove the unfinished copy of a dead run while holding the lock."""
+    previous = work / "previous"
+    if os.path.lexists(previous):
+        raise Conflict(
+            f"an interrupted update left the previous skill at {previous}. "
+            f"Move it back to {work.parent / 'skills' / 'mplplots'} if nothing is there"
+        )
+    if any(path.name != "new" for path in work.iterdir()):
+        raise Conflict(f"unexpected files in {work}")
+    _check_layout(work / "new")
+    shutil.rmtree(work)
+
+
+@contextmanager
 def _workspace(home: Path, client: str) -> Iterator[Path]:
     """Reserve the installer directory outside the agent's search path."""
     if not home.is_absolute() or client not in CLIENTS:
@@ -134,20 +186,19 @@ def _workspace(home: Path, client: str) -> Iterator[Path]:
         if not _exists(parent, directory=True):
             parent.mkdir(mode=0o700)
     work = base / ".mplplots-install"
-    try:
+    with _lock(base / ".mplplots-install.lock"):
+        if _exists(work, directory=True):
+            _remove_leftover(work)
         work.mkdir(mode=0o700)
-    except FileExistsError as error:
-        _exists(work, directory=True)
-        raise Busy(f"check for an active or interrupted installation at {work}") from error
-    owned = work.lstat()
-    try:
-        yield work
-    finally:
-        if not _exists(base, directory=True) or not os.path.samestat(owned, work.lstat()):
-            raise Conflict(f"installer directory changed at {work}")
-        # Preserve the previous copy if a failed switch could not be undone.
-        if not (work / "previous").exists():
-            shutil.rmtree(work)
+        owned = work.lstat()
+        try:
+            yield work
+        finally:
+            if not _exists(base, directory=True) or not os.path.samestat(owned, work.lstat()):
+                raise Conflict(f"installer directory changed at {work}")
+            # Preserve the previous copy if a failed switch could not be undone.
+            if not (work / "previous").exists():
+                shutil.rmtree(work)
 
 
 def _target(work: Path) -> Path:

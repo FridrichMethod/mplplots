@@ -11,7 +11,8 @@ All notable changes to mplplots are recorded here. The format follows
 - The standalone `install_skill.py` installs and updates the Personal figure skill for
   Codex and Claude Code from a single revision of `main`. The installed files work without
   a local checkout. The installer preserves local edits and checks for links before and
-  after the download.
+  after the download. Its lock ends with its process, so a killed run does not block the
+  next one, which removes an unfinished copy and keeps a previous one.
 
 ### Changed
 

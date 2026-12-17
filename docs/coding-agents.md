@@ -31,9 +31,14 @@ If an update fails, rerun it after resolving the cause.
 
 - Exit 3 reports local edits, extra files, unmanaged directories or links. Review the named
   path and save your changes elsewhere before retrying.
-- Exit 75 reports an installer directory already in use. Let the active installer finish.
-  After an interruption, check the named directory for a `previous` copy before moving the
-  directory aside and retrying.
+- Exit 75 reports that another installer is running. Let it finish. Its lock ends with its
+  process, so leave the empty `.mplplots-install.lock` files in `~/.codex/` and `~/.claude/`
+  in place.
+
+After an interruption, run the installer again. It removes an unfinished copy and continues.
+If the interruption came while it was switching copies, it exits 3 and names the `previous`
+copy in `.mplplots-install/`. Move that copy back to `skills/mplplots/` if nothing is there.
+Otherwise move `.mplplots-install/` aside. Then rerun the installer.
 
 ## Project installation and rules
 

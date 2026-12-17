@@ -1,5 +1,6 @@
 """The URL installer must work outside a checkout, with no plotting dependencies."""
 
+import errno
 import io
 import json
 import os
@@ -13,6 +14,24 @@ import pytest
 SOURCE = Path(__file__).resolve().parents[1] / "src/mplplots/data/skills/mplplots"
 DOCUMENTS = {name: (SOURCE / name).read_bytes() for name in installer.FILES}
 COMMIT = "a" * 40
+# Runs the real installer up to its download, then waits there until the test kills it.
+INTERRUPTED = """
+import sys
+sys.path.insert(0, sys.argv.pop(1))
+import install_skill
+
+def download():
+    print("downloading", flush=True)
+    sys.stdin.read()
+    raise OSError("not killed")
+
+install_skill.download = download
+sys.exit(install_skill.main())
+"""
+
+
+def snapshot(root: Path) -> dict[Path, bytes | None]:
+    return {path: path.read_bytes() if path.is_file() else None for path in root.rglob("*")}
 
 
 def test_standalone_help_does_not_import_the_package(tmp_path: Path) -> None:
@@ -132,14 +151,137 @@ def test_refuses_an_unmanaged_directory_and_a_dangling_link(
     assert (target / "SKILL.md").is_symlink() and not (tmp_path / "missing").exists()
 
 
-def test_busy_and_failed_switch_leave_old_documents(
+def test_held_lock_is_busy_before_any_download_or_change(
+    remote: dict[str, bytes], target: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sys, "argv", ["install_skill.py", "--client", "all"])
+    assert installer.main() == 0
+    remote["SKILL.md"] += b"\nUpdated.\n"
+    with monkeypatch.context() as patch:
+        patch.setattr(installer, "download", lambda: pytest.fail("downloaded without the locks"))
+        for client in installer.CLIENTS:
+            with installer._lock(tmp_path / f".{client}/.mplplots-install.lock"):
+                before = snapshot(tmp_path)
+                assert installer.main() == 75
+                assert snapshot(tmp_path) == before
+    assert installer.main() == 0
+    assert (target / "SKILL.md").read_bytes() == remote["SKILL.md"]
+
+
+@pytest.mark.usefixtures("remote")
+def test_killed_installer_does_not_block_the_next_run(target: Path, tmp_path: Path) -> None:
+    script = [sys.executable, "-I", "-B", "-c", INTERRUPTED]
+    with subprocess.Popen(
+        [*script, str(Path(installer.__file__).parent), "--client", "codex"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    ) as process:
+        assert process.stdout is not None
+        assert process.stdout.readline() == "downloading\n"
+        assert installer.main() == 75
+        process.kill()
+        process.wait()
+    work = tmp_path / ".codex/.mplplots-install"
+    assert work.is_dir() and not target.exists()
+    assert installer.main() == 0
+    assert not work.exists()
+    lock = work.with_name(".mplplots-install.lock")
+    assert lock.is_file()
+    if sys.platform != "win32":
+        assert lock.stat().st_mode & 0o777 == 0o600
+    for name in installer.FILES:
+        assert (target / name).read_bytes() == DOCUMENTS[name]
+
+
+@pytest.mark.usefixtures("remote")
+@pytest.mark.parametrize("partial", [None, "new", "new/SKILL.md", "new/references/style-guide.md"])
+def test_unfinished_copy_of_a_dead_run_is_removed(
+    target: Path, tmp_path: Path, partial: str | None
+) -> None:
+    work = tmp_path / ".codex/.mplplots-install"
+    work.mkdir(parents=True)
+    if partial == "new":
+        (work / partial).mkdir()
+    elif partial:
+        (work / partial).parent.mkdir(parents=True)
+        (work / partial).write_bytes(b"---\nname: mpl")
+    assert installer.main() == 0
+    assert not work.exists()
+    for name in installer.FILES:
+        assert (target / name).read_bytes() == DOCUMENTS[name]
+
+
+@pytest.mark.usefixtures("remote", "target")
+@pytest.mark.parametrize(
+    "name", ["previous/SKILL.md", "notes.md", "new/notes.md", "new/references/notes.md"]
+)
+def test_other_content_of_a_dead_run_is_kept(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], name: str
+) -> None:
+    work = tmp_path / ".codex/.mplplots-install"
+    (work / "new/references").mkdir(parents=True)
+    (work / "new/SKILL.md").write_text("unfinished")
+    (work / name).parent.mkdir(exist_ok=True)
+    (work / name).write_text("mine")
+    before = snapshot(work)
+    assert installer.main() == 3
+    assert snapshot(work) == before
+    assert str((work / name).parent) in capsys.readouterr().err
+
+
+@pytest.mark.usefixtures("remote", "target")
+@pytest.mark.parametrize("name", ["previous", "new", "new/references", "new/SKILL.md"])
+def test_links_in_the_directory_of_a_dead_run_are_kept(tmp_path: Path, name: str) -> None:
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "SKILL.md").write_text("mine")
+    link = tmp_path / ".codex/.mplplots-install" / name
+    link.parent.mkdir(parents=True)
+    link.symlink_to(outside)
+    assert installer.main() == 3
+    assert link.is_symlink()
+    assert (outside / "SKILL.md").read_text() == "mine"
+
+
+@pytest.mark.usefixtures("remote")
+@pytest.mark.parametrize("kind", ["link", "dangling link", "directory"])
+def test_lock_must_be_a_regular_file(target: Path, tmp_path: Path, kind: str) -> None:
+    lock = tmp_path / ".codex/.mplplots-install.lock"
+    lock.parent.mkdir()
+    other = tmp_path / "other"
+    if kind == "directory":
+        lock.mkdir()
+    else:
+        lock.symlink_to(other)
+        if kind == "link":
+            other.write_text("mine")
+    before = snapshot(tmp_path)
+    assert installer.main() == 3
+    assert before.items() <= snapshot(tmp_path).items()
+    assert lock.is_symlink() == (kind != "directory")
+    assert other.exists() == (kind == "link")
+    assert not target.exists()
+
+
+@pytest.mark.usefixtures("remote")
+@pytest.mark.skipif(sys.platform == "win32", reason="replaces the Unix lock call")
+def test_unsupported_lock_is_an_error_and_not_busy(
+    target: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def flock(_descriptor: int, _operation: int) -> None:
+        raise OSError(errno.ENOLCK, "no locks available")
+
+    monkeypatch.setattr("fcntl.flock", flock)
+    assert installer.main() == 1
+    assert not target.exists()
+
+
+def test_failed_switch_leaves_old_documents(
     remote: dict[str, bytes], target: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     assert installer.main() == 0
     work = tmp_path / ".codex/.mplplots-install"
-    work.mkdir()
-    assert installer.main() == 75
-    work.rmdir()
     original = Path.rename
 
     def rename(path: Path, dest: Path) -> Path:
