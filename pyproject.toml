@@ -117,14 +117,13 @@ docstring-code-format = true
 [tool.mypy]
 python_version = "3.12"
 pretty = true
+disallow_untyped_defs = true
 no_implicit_optional = true
 show_error_codes = true
 warn_redundant_casts = true
-warn_return_any = true
 warn_unreachable = true
 warn_unused_ignores = false
 namespace_packages = false
-enable_incomplete_feature = ["Unpack"]
 disable_error_code = ["import-not-found", "import-untyped", "no-any-return"]
 
 [[tool.mypy.overrides]]
