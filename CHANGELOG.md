@@ -6,6 +6,12 @@ All notable changes to mplplots are recorded here. The format follows
 
 ## [Unreleased]
 
+### Removed
+
+- The standalone `install_skill.py` no longer looks for a copy of the skill in
+  `~/.codex/skills/mplplots/` or removes one. It works only in `~/.agents/` for Codex and
+  `~/.claude/` for Claude Code.
+
 ## [0.7.0] - 2026-12-22
 
 The style checker finds more and no longer reports what a figure does not show, `auto_ticks`

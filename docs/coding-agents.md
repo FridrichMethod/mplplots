@@ -35,13 +35,6 @@ If an update fails, rerun it after resolving the cause.
   process, so leave the empty `.mplplots-install.lock` files in `~/.agents/` and `~/.claude/`
   in place.
 
-Earlier versions of the installer wrote the Codex skill to `~/.codex/skills/mplplots/`. Codex
-still reads that deprecated location and would list both copies. A run for Codex removes the old
-copy once the new one is in place, and leaves the rest of `~/.codex/` alone. If the old copy has
-local edits, extra files, no valid receipt or a link on its path, the run exits 3 before it changes
-anything. If a link makes `~/.codex/skills/` the same directory as `~/.agents/skills/` or
-`~/.claude/skills/`, nothing is removed.
-
 After an interruption, run the installer again. It removes an unfinished copy and continues.
 If the interruption came while it was switching copies, it exits 3 and names the `previous`
 copy in `.mplplots-install/`. Move that copy back to `skills/mplplots/` if nothing is there.
