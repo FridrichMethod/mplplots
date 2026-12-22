@@ -6,6 +6,17 @@ All notable changes to mplplots are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-22
+
+The style checker finds more and no longer reports what a figure does not show, `auto_ticks`
+keeps tick labels that a plot wrote and no longer runs a log axis away from its data, the skill
+installs for Codex in `~/.agents/skills/`, `align_ylabels` lines up the y labels of panels placed
+in inches, and the gallery has eleven showcase figures. The packaged styles are unchanged, but
+some figures look different from 0.6.0: under `auto_ticks`, an axis with written tick labels keeps
+its ticks and limits and some log axes are narrower; the percent axis of `plot_distribution`
+starts at zero; and legends aligned with `align_legends_left` move by the legend's border pad. A
+figure that passed `assert_figure` may now fail it. mplplots needs Matplotlib 3.8.1 or newer.
+
 ### Added
 
 - The standalone `install_skill.py` installs and updates the Personal figure skill for Codex
@@ -321,7 +332,8 @@ Untagged initial version: the GraphPadPrism style (`STYLE_PATH`, `prism_style`),
 in `mplplots.palettes` (`PALETTES`, `set_palette`, `get_colors`), `auto_ticks`, and
 `add_custom_fonts`.
 
-[Unreleased]: https://github.com/FridrichMethod/mplplots/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/FridrichMethod/mplplots/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/FridrichMethod/mplplots/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/FridrichMethod/mplplots/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/FridrichMethod/mplplots/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/FridrichMethod/mplplots/compare/v0.3.0...v0.4.0
