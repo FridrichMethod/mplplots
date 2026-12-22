@@ -196,4 +196,6 @@ Do not commit or push if either fails. Fix issues first.
   and prints the message for a fresh agent (`--no-skill` gives the baseline), and
   `python evals/cases.py score <dir>` runs what the agent wrote under `check_figure`. After a
   change to the skill, the rules snippet or the workflow of the style guide, run the cases with
-  fresh agents and read their figures.
+  fresh agents and read their figures. The interpreter needs pandas, seaborn and plotly besides the
+  dev extra. Run the agents where no personal copy of the skill is installed: Claude Code would use
+  it in place of the candidate, and the baseline would have it too.

@@ -3,8 +3,8 @@
 ``evals.json`` lists the cases: a prompt, the input files and what a good result looks like.
 ``setup`` builds a throwaway project for one case, with its inputs and, unless ``--no-skill``
 is given, the installed skill and rules; it prints the context and the request to hand to a
-fresh agent. ``score`` runs the scripts the agent left in that project and reports what can be
-checked mechanically; the assertions of ``evals.json`` that need judgment are read by hand.
+fresh agent. ``score`` runs the scripts and tests the agent left in that project and reports what
+can be checked mechanically; the assertions of ``evals.json`` that need judgment are read by hand.
 
 Usage::
 
@@ -13,6 +13,7 @@ Usage::
 """
 
 import argparse
+import importlib.util
 import json
 import re
 import shutil
@@ -27,18 +28,18 @@ CASES = {case["id"]: case for case in json.loads((HERE / "evals.json").read_text
 
 # Runs a script with every saved figure checked once, before its first save.
 WRAPPER = r"""
-import json, os, runpy, sys
+import json, os, runpy, sys, weakref
 import matplotlib
 matplotlib.use("Agg")
 from matplotlib.figure import Figure
 from mplplots.check import check_figure
 
-seen, report = set(), []
+seen, report = weakref.WeakSet(), []
 original = Figure.savefig
 
 def savefig(self, *args, **kwargs):
-    if id(self) not in seen:
-        seen.add(id(self))
+    if self not in seen:
+        seen.add(self)
         issues = [[issue.rule, issue.severity, issue.message] for issue in check_figure(self)]
         report.append({"size": [float(value) for value in self.get_size_inches()], "issues": issues})
     return original(self, *args, **kwargs)
@@ -127,6 +128,10 @@ def setup(case_id: str, project: Path, *, skill: bool) -> str:
         The context and the request, as one message.
     """
     case = CASES[case_id]
+    # The message tells the agent that these are installed, and the dev extra lacks them.
+    needed = ("pandas", "seaborn", "plotly")
+    if missing := [name for name in needed if importlib.util.find_spec(name) is None]:
+        sys.exit(f"install {', '.join(missing)} into {sys.executable}: the cases need them")
     project.mkdir(parents=True)
     for name in case["files"]:
         target = project / name
@@ -163,10 +168,11 @@ def setup(case_id: str, project: Path, *, skill: bool) -> str:
 
 
 def score(project: Path) -> int:
-    """Run the scripts of a project and print what can be checked mechanically.
+    """Run the scripts and tests of a project and print what can be checked mechanically.
 
     Returns:
-        The number of scripts that failed to run plus the number of ``check_figure`` errors.
+        The number of scripts and test files that failed plus the number of ``check_figure``
+        errors.
     """
     scripts = [
         path
@@ -200,8 +206,9 @@ def score(project: Path) -> int:
             before = source.splitlines()[max(line - 2, 0)]
             if "#" not in match.group(0) and not before.lstrip().startswith("#"):
                 print(f"   line {line}: {match.group(2)} without a stated reason")
+        command = ["-m", "pytest", "-q"] if script.name.startswith("test_") else ["-c", WRAPPER]
         result = subprocess.run(
-            [sys.executable, "-c", WRAPPER, str(script)],
+            [sys.executable, *command, str(script)],
             cwd=project,
             capture_output=True,
             text=True,
@@ -210,7 +217,9 @@ def score(project: Path) -> int:
         reports = [line for line in result.stdout.splitlines() if line.startswith("EVAL-REPORT ")]
         if result.returncode != 0:
             failures += 1
-            print(f"   exit {result.returncode}: {result.stderr.strip().splitlines()[-1:]}")
+            # pytest reports on stdout, where the wrapper's own report follows a script's output.
+            log = result.stderr.strip() or result.stdout.partition("EVAL-REPORT ")[0].strip()
+            print(f"   exit {result.returncode}: {log.splitlines()[-1:]}")
         for figure in json.loads(reports[-1].removeprefix("EVAL-REPORT ")) if reports else []:
             width, height = figure["size"]
             print(f"   figure {width:g} x {height:g} in: {len(figure['issues'])} issue(s)")
