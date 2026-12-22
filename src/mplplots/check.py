@@ -1,9 +1,9 @@
 """Check a figure against a packaged style and the style guide's rules.
 
 ``check_figure`` returns the issues it finds; ``assert_figure`` raises ``StyleError`` on errors
-and emits a ``StyleWarning`` for each warning. The expected values (text sizes and weights, font
-list, spine width, hidden spines, legend frame, minus sign) are read from the named style's file,
-so the check follows the style instead of restating it.
+and, if there are none, emits a ``StyleWarning`` for each warning. The expected values (text sizes
+and weights, font list, spine width, hidden spines, legend frame, minus sign) are read from the
+named style's file, so the check follows the style instead of restating it.
 
 Only artists that are drawn are inspected: visible, with visible ancestors, and for text,
 non-empty. Each message names the artist: its role, its text and the index of its axes in
@@ -13,10 +13,12 @@ labels of one axis that share a problem are reported in one message.
 
 from __future__ import annotations
 
+import logging
 import math
 import re
 import warnings
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Literal, cast
@@ -24,7 +26,7 @@ from typing import TYPE_CHECKING, Any, Literal, cast
 import matplotlib.collections as mcollections
 import matplotlib.colors as mcolors
 import numpy as np
-from matplotlib import font_manager, rc_params_from_file, rcParamsDefault
+from matplotlib import cbook, font_manager, rc_params_from_file, rcParamsDefault
 from matplotlib.artist import Artist
 from matplotlib.axis import Axis, Tick
 from matplotlib.figure import Figure, SubFigure
@@ -33,11 +35,13 @@ from matplotlib.layout_engine import PlaceHolderLayoutEngine
 from matplotlib.legend import Legend
 from matplotlib.lines import Line2D
 from matplotlib.markers import CARETLEFT, MarkerStyle
+from matplotlib.mathtext import MathTextParser
 from matplotlib.patches import FancyArrowPatch, Patch
 from matplotlib.quiver import QuiverKey
 from matplotlib.spines import Spine
 from matplotlib.table import Table
 from matplotlib.text import Annotation, Text
+from matplotlib.textpath import text_to_path
 from matplotlib.transforms import Bbox, BboxBase
 
 from mplplots.styles import DEFAULT_STYLE, style_path
@@ -103,6 +107,12 @@ _RULE_TABLE: tuple[tuple[str, Severity, str], ...] = (
         " applied when the figure is checked.",
     ),
     ("script-glyph", "error", "Text with a precomposed superscript or subscript character."),
+    (
+        "missing-glyph",
+        "error",
+        "Text with a character that its font lacks, drawn as a box or, in math text, as a currency"
+        " sign.",
+    ),
     ("unicode-minus", "warning", "Text with U+2212 when the style sets axes.unicode_minus: False."),
     (
         "spine-width",
@@ -134,7 +144,7 @@ _RULE_TABLE: tuple[tuple[str, Severity, str], ...] = (
         "default-color",
         "warning",
         "A line, patch, collection, text box or annotation arrow in a Matplotlib default-cycle"
-        " color.",
+        " color, or a legend key in one that no plotted mark has.",
     ),
 )
 
@@ -184,6 +194,12 @@ _WEIGHT_NAMES: Mapping[int, str] = {
 }
 _SCRIPT_GLYPH = re.compile("[\u00b2\u00b3\u00b9\u1d2c-\u1d6a\u2070-\u209f\u2c7c]")
 _MINUS_SIGN = "\u2212"
+# A character with the combining marks after it, which a font can draw as one glyph.
+_MARKED_CHARACTER = re.compile(".[\u0300-\u036f]*")
+# What Matplotlib logs of a character that has no glyph in math text, which draws the character of
+# this code, the currency sign, in its place.
+_DUMMY_SYMBOL = re.compile(r"\[U\+([0-9a-f]+)\], substituting with a dummy symbol")
+_DUMMY_CODE = 0xA4
 # A character, also as math text: "A", "$x$", "$\alpha$".
 _ONE_CHARACTER = re.compile(r".|\$(?:.|\\[A-Za-z]+)\$")
 _PANEL_LETTER = re.compile(r"[A-Za-z]|\([A-Za-z]\)")
@@ -449,13 +465,10 @@ def _collect_axes(ax: _AxesBase, owner: str, scene: _Scene) -> None:
 
 def _collect_axes_texts(ax: _AxesBase, owner: str, scene: _Scene) -> None:
     """Add the texts and tables of an axes and the artists placed on it with ``add_artist``."""
-    # A text placed in 3D moves to its projected position only during a draw, so its extent
-    # after the draw is wrong and it is not measured.
-    flat = ax.name != "3d"
-    for text in ax.texts:
-        _add_artist(scene, owner, text, measurable=flat)
-    for artist in (*ax.artists, *ax.tables):
-        _add_artist(scene, owner, artist, measurable=flat)
+    for artist in (*ax.texts, *ax.artists, *ax.tables):
+        # A text placed in 3D (Text3D) moves to its projected position only during a draw, so its
+        # extent after the draw is wrong and it is not measured.
+        _add_artist(scene, owner, artist, measurable=not hasattr(artist, "get_position_3d"))
 
 
 def _add_artist(scene: _Scene, owner: str, artist: Artist, *, measurable: bool = True) -> None:
@@ -700,6 +713,90 @@ def _check_script_glyph(context: _Context) -> Iterator[tuple[str, str]]:
         return (
             f"contains {glyph!r} (U+{ord(glyph):04X}); write exponents and subscripts as math"
             " text, such as '$^2$'"
+        )
+
+    return _texts(context, problem)
+
+
+@contextmanager
+def _logged_warnings(name: str) -> Iterator[list[str]]:
+    """Collect the warnings that Matplotlib logs to a logger in the block, instead of logging them.
+
+    The draw has logged them already. The logger's method is shadowed, because a handler or a
+    filter gets nothing from a logger that the project has silenced.
+    """
+    logger = logging.getLogger(name)
+    replaced = vars(logger).get("warning")  # The project can have shadowed the method itself.
+    messages: list[str] = []
+
+    def record(message: str, *args: object, **_: object) -> None:
+        """Keep a message."""
+        messages.append(message % args if args else message)
+
+    vars(logger)["warning"] = record
+    try:
+        yield messages
+    finally:
+        del vars(logger)["warning"]
+        if replaced is not None:
+            vars(logger)["warning"] = replaced
+
+
+def _missing_in_plain_text(line: str, prop: FontProperties) -> set[int]:
+    """Return the characters of a line of plain text for which its fonts have no glyph."""
+    font = font_manager.get_font(font_manager.findfont(prop))
+    missing: set[int] = set()
+    for marked in _MARKED_CHARACTER.findall(line):
+        lacking = {ord(c) for c in marked if not font.get_char_index(ord(c))}
+        if not lacking:
+            continue
+        # Only Matplotlib knows whether it draws what this font lacks: it looks in the other fonts of
+        # the text and, from 3.11 on, replaces some characters, such as a thin space, and joins marks
+        # to their letter. Its warning then names the letter, so it does not say what is missing.
+        with (
+            warnings.catch_warnings(record=True) as caught,
+            _logged_warnings("matplotlib.font_manager"),
+        ):
+            warnings.simplefilter("always")
+            text_to_path.get_text_width_height_descent(marked, prop, False)
+        if any(str(warning.message).startswith("Glyph ") for warning in caught):
+            missing |= lacking
+    return missing
+
+
+def _missing_in_math_text(line: str, prop: FontProperties) -> set[int]:
+    """Return the characters of a line with math for which no font of the math has a glyph."""
+    with _logged_warnings("matplotlib.mathtext") as messages:
+        glyphs = text_to_path.mathtext_parser.parse(line, 72, prop).glyphs
+        if all(glyph[2] != _DUMMY_CODE for glyph in glyphs):
+            return set()
+        # The log names the character, and tells the dummy from a currency sign in the text.
+        # A parser logs a line only once, as it caches its results, so a new one parses it.
+        MathTextParser("path").parse(line, 72, prop)
+    return {int(code, 16) for message in messages for code in _DUMMY_SYMBOL.findall(message)}
+
+
+def _check_missing_glyph(context: _Context) -> Iterator[tuple[str, str]]:
+    """Report each text with characters that its font lacks; TeX, not Matplotlib, sets its own."""
+
+    def problem(item: _Text) -> str | None:
+        """Return the characters of the text that have no glyph, or ``None``."""
+        text = item.text
+        if text.get_usetex():
+            return None
+        prop = text.get_fontproperties()
+        missing: set[int] = set()
+        for line in text.get_text().split("\n"):
+            if text.get_parse_math() and cbook.is_math_text(line):
+                missing |= _missing_in_math_text(line, prop)
+            else:
+                missing |= _missing_in_plain_text(line, prop)
+        if not missing:
+            return None
+        named = ", ".join(f"{chr(code)!r} (U+{code:04X})" for code in sorted(missing))
+        return (
+            f"draws a placeholder for {named}, which its font lacks; write a symbol as a math"
+            " command that has a glyph, such as '$\\propto$', or use another character"
         )
 
     return _texts(context, problem)
@@ -1087,27 +1184,52 @@ def _shown_colors(mark: Artist) -> list[Any]:
     return []
 
 
-def _default_color(mark: Artist) -> str | None:
-    """Return the first default-cycle color that a mark shows, or ``None``."""
-    for color in _shown_colors(mark):
-        rgba = mcolors.to_rgba(color)
-        if rgba[3] > 0:
-            value = mcolors.to_hex(rgba, keep_alpha=False)
-            if value in _DEFAULT_COLORS:
-                return value
-    return None
+def _default_colors(mark: Artist) -> list[str]:
+    """Return the default-cycle colors that a mark shows."""
+    shown = [mcolors.to_rgba(color) for color in _shown_colors(mark)]
+    values = [mcolors.to_hex(rgba, keep_alpha=False) for rgba in shown if rgba[3] > 0]
+    return [value for value in values if value in _DEFAULT_COLORS]
+
+
+def _is_mapped(scene: _Scene, value: str) -> bool:
+    """Return whether a color is in the color map of a drawn collection or image."""
+    collections = (mark for _, mark in scene.marks if isinstance(mark, mcollections.Collection))
+    images = (image for _, ax in scene.axes for image in ax.images if image.get_visible())
+    return any(
+        value in map(mcolors.to_hex, artist.cmap(np.arange(artist.cmap.N)))
+        for artist in (*collections, *images)
+        if artist.get_array() is not None
+    )
 
 
 def _check_default_color(context: _Context) -> Iterator[tuple[str, str]]:
-    """Report each mark that shows a color of Matplotlib's default cycle."""
+    """Report each mark that shows a color of Matplotlib's default cycle.
+
+    A legend key repeats the color of its mark, so a legend is reported, once, only for a color
+    that no reported mark shows, as when a legend proxy is made without a color. A color-mapped
+    mark is not reported, and neither are the keys in colors of its map.
+    """
+
+    def problem(value: str) -> str:
+        """Return the problem of a default color."""
+        return (
+            f"color {value} ({_DEFAULT_COLORS[value]}) is from Matplotlib's default cycle;"
+            " take colors from the project's palette"
+        )
+
+    reported: set[str] = set()
     for owner, mark in context.scene.marks:
-        value = _default_color(mark)
-        if value is not None:
-            yield (
-                f"{owner} {_mark_name(mark)}",
-                f"color {value} ({_DEFAULT_COLORS[value]}) is from Matplotlib's default cycle;"
-                " take colors from the project's palette",
-            )
+        values = _default_colors(mark)
+        if values:
+            reported.update(values)
+            yield f"{owner} {_mark_name(mark)}", problem(values[0])
+    for owner, legend in context.scene.legends:
+        for key in legend.findobj(Artist.get_visible):
+            values = [] if key is legend.get_frame() else _default_colors(key)
+            new = [v for v in values if v not in reported and not _is_mapped(context.scene, v)]
+            if new:
+                yield f"{owner} {_legend_name(legend)} key", problem(new[0])
+                break
 
 
 _CHECKS: Mapping[str, _Check] = {
@@ -1116,6 +1238,7 @@ _CHECKS: Mapping[str, _Check] = {
     "font-family": _check_font_family,
     "font-fallback": _check_font_fallback,
     "script-glyph": _check_script_glyph,
+    "missing-glyph": _check_missing_glyph,
     "unicode-minus": _check_unicode_minus,
     "spine-width": _check_spine_width,
     "open-spines": _check_open_spines,

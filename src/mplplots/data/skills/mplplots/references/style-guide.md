@@ -46,7 +46,9 @@ Arial-compatible clone or DejaVu Sans. `mpp.add_custom_fonts(path)` registers fo
 - **T3.** A Greek letter that is part of a name (the alpha of a C-alpha atom, the beta of a
   beta-hairpin) and the angstrom sign are upright literal characters, written as escapes so the
   source stays ASCII: `"C\u03b1 RMSF (\u00c5)"`. Math text sets `$\alpha$` in italic, and an
-  italic letter reads as a variable.
+  italic letter reads as a variable. Arial lacks many other characters, such as the proportional
+  sign U+221D and the non-breaking hyphen U+2011, and Matplotlib draws a placeholder for them:
+  write a symbol as math text (`r"$\propto$"`) and a hyphen as the ASCII `-`.
 - **T4.** Variables and formulas are math text (`"$x$"`, `r"$\sin(x)$"`). Upright words inside
   math use `\mathrm{}`. The style sets math in the text font: variables in italic, function
   names, numbers and operators upright.
@@ -370,10 +372,10 @@ assert [path.name for path in paths][-1] == "signal_caption.txt"  # after the PN
 artists, with the expected values read from the style file (`style=` names another style).
 `font-size` and `font-weight` accept every text size and weight the style sets for a kind of
 text (in the Personal style, 8 pt and regular for all of them; T1).
-`mpp.assert_figure(fig)` raises `StyleError` listing the errors and emits a `StyleWarning` per
-warning (`warnings_as_errors=True` fails on those too). Run one before every save, fix what it
-reports, and pass `ignore`, `allow_font_sizes` or `allow_font_weights` (a bold callout that a
-figure emphasizes on purpose) only with the reason in a comment.
+`mpp.assert_figure(fig)` raises `StyleError` listing the errors, or emits a `StyleWarning` per
+warning if there is no error (`warnings_as_errors=True` fails on warnings too). Run one before
+every save, fix what it reports, and pass `ignore`, `allow_font_sizes` or `allow_font_weights` (a
+bold callout that a figure emphasizes on purpose) only with the reason in a comment.
 
 | Rule id | Severity | Enforces |
 | --- | --- | --- |
@@ -382,6 +384,7 @@ figure emphasizes on purpose) only with the reason in a comment.
 | `font-family` | error | T1 |
 | `font-fallback` | warning | T1 (Arial is not installed, or the style is no longer applied and text renders in another font; reported once per figure) |
 | `script-glyph` | error | T5 |
+| `missing-glyph` | error | T3 (a character that the font lacks is drawn as a box or a currency sign) |
 | `unicode-minus` | warning | T6 |
 | `spine-width` | error | L1, L10 (a color bar outline) |
 | `open-spines` | warning | L1 |
@@ -392,7 +395,7 @@ figure emphasizes on purpose) only with the reason in a comment.
 | `off-canvas` | error | S5, X1 (an uncropped file cuts off what lies outside) |
 | `text-overlap` | warning | S8 (upright tick labels on one line need a gap of 1 pt; texts at an angle other than a quarter turn are not compared) |
 | `panel-letter` | warning | S6 |
-| `default-color` | warning | C1 |
+| `default-color` | warning | C1, L8 (a legend proxy made without a color) |
 
 The other rules are judgment: what a color means, which interval a panel shows, whether a
 legend covers data. Check those by reading the rule and looking at the saved PNG at print size.

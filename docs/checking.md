@@ -5,7 +5,7 @@
 `check_figure(fig)` returns a list of `Issue(rule, severity, message)`, reading the expected values
 (text sizes and weights, font list, spine width, hidden spines, legend frame, minus sign) from the
 style file, so it follows the style instead of restating it. `assert_figure(fig)` raises
-`StyleError` listing every error and emits one `StyleWarning` per warning;
+`StyleError` listing every error, or emits one `StyleWarning` per warning if there is no error;
 `warnings_as_errors=True` fails on warnings too.
 
 ```python
@@ -56,6 +56,7 @@ GraphPadPrism style bold text at 11, 12, or 14 pt.
 | `font-family` | error | Text that resolves to a font outside the style's `font.sans-serif` list |
 | `font-fallback` | warning | Text that renders in a fallback, because the style's first-choice font is not installed or the style is not applied when the figure is checked (once per figure) |
 | `script-glyph` | error | Text with a precomposed superscript or subscript character, such as U+00B2; write `$^2$` |
+| `missing-glyph` | error | Text with a character that its font lacks, such as U+2011 or U+221D in Arial, which Matplotlib draws as a box or, in a line with math text, as a currency sign; write a symbol as math text, such as `$\propto$`, or use another character. Text set by TeX is not checked |
 | `unicode-minus` | warning | Text with the Unicode minus sign (U+2212) when the style uses the ASCII hyphen-minus |
 | `spine-width` | error | A visible spine whose width differs from the style's `axes.linewidth`, or a colorbar outline whose width differs from the minor tick width |
 | `open-spines` | warning | A visible top or right spine where the style hides it |
@@ -66,7 +67,7 @@ GraphPadPrism style bold text at 11, 12, or 14 pt.
 | `off-canvas` | error | Text or a legend that extends beyond the canvas, which an uncropped file cuts off |
 | `text-overlap` | warning | Texts whose drawn boxes overlap each other, and upright tick labels on one line less than 1 pt apart (labels of one character may touch); a text at an angle other than a multiple of 90 degrees is not compared |
 | `panel-letter` | warning | Text other than a tick label that is a single letter, such as `a`, `B`, or `(c)` |
-| `default-color` | warning | A line, patch, collection, text box, or annotation arrow in one of Matplotlib's ten default-cycle colors |
+| `default-color` | warning | A line, patch, collection, text box, or annotation arrow in one of Matplotlib's ten default-cycle colors, or a legend key in one that no plotted mark has, such as a proxy made without a color (once per legend). Color-mapped marks and legend keys in the colors of their maps are not reported |
 
 The other rules of the style guide are judgment, such as what a color means or whether a legend
 covers data. Check those by looking at the saved PNG at print size.

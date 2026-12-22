@@ -1,23 +1,31 @@
+import inspect
 import json
+import logging
 import os
+import re
 import subprocess
 import sys
 import warnings
 from collections.abc import Callable
 from itertools import pairwise
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 from matplotlib import font_manager
 from matplotlib.axes import Axes
+from matplotlib.collections import PathCollection
+from matplotlib.colors import to_hex
 from matplotlib.figure import Figure
+from matplotlib.image import AxesImage
 from matplotlib.legend import Legend
 from matplotlib.lines import Line2D
 from matplotlib.markers import CARETDOWNBASE
 from matplotlib.offsetbox import AnchoredText, AnnotationBbox, TextArea
-from matplotlib.patches import ConnectionPatch, FancyArrowPatch
+from matplotlib.patches import ConnectionPatch, FancyArrowPatch, Patch
 from matplotlib.text import Annotation, Text
 from matplotlib.ticker import MultipleLocator
 
@@ -31,6 +39,7 @@ SEVERITY = {
     "font-family": "error",
     "font-fallback": "warning",
     "script-glyph": "error",
+    "missing-glyph": "error",
     "unicode-minus": "warning",
     "spine-width": "error",
     "open-spines": "warning",
@@ -79,6 +88,9 @@ def test_a_clean_figure_has_no_issue_except_a_missing_font(clean: tuple[Figure, 
     assert rules(check_figure(clean[0])) <= {"font-fallback"}
 
 
+# What Matplotlib says when it draws a text with a character that its font lacks.
+MISSING_GLYPH_WARNING = "ignore:Glyph .* missing from:UserWarning"
+
 Mutation = Callable[[Figure, Axes], object]
 
 MUTATIONS: dict[str, Mutation] = {
@@ -86,6 +98,7 @@ MUTATIONS: dict[str, Mutation] = {
     "font-weight": lambda _fig, ax: ax.set_xlabel("Time (s)", fontweight="bold"),
     "font-family": lambda _fig, ax: ax.text(0.5, 0.5, "serif", family="serif"),
     "script-glyph": lambda _fig, ax: ax.set_ylabel("Area (\u00c5\u00b2)"),
+    "missing-glyph": lambda _fig, ax: ax.set_xlabel("\u4e2d"),
     "unicode-minus": lambda _fig, ax: ax.text(0.5, 0.5, "\u22122"),
     "spine-width": lambda _fig, ax: ax.spines["left"].set_linewidth(1.5),
     "open-spines": lambda _fig, ax: ax.spines["top"].set_visible(True),
@@ -100,6 +113,7 @@ MUTATIONS: dict[str, Mutation] = {
 }
 
 
+@pytest.mark.filterwarnings(MISSING_GLYPH_WARNING)
 @pytest.mark.parametrize("rule", MUTATIONS)
 def test_each_rule_fires_with_its_severity(clean: tuple[Figure, Axes], rule: str) -> None:
     fig, ax = clean
@@ -124,7 +138,7 @@ def test_math_exponents_and_tick_letters_pass(clean: tuple[Figure, Axes]) -> Non
     assert not rules(check_figure(fig)) & {"script-glyph", "panel-letter"}
 
 
-@pytest.mark.filterwarnings("ignore:Glyph .* missing from:UserWarning")
+@pytest.mark.filterwarnings(MISSING_GLYPH_WARNING)
 @pytest.mark.parametrize(
     "glyph",
     ["\u00b2", "\u00b3", "\u00b9", "\u207b", "\u2082", "\u1d40", "\u1d62", "\u2c7c"],
@@ -134,6 +148,151 @@ def test_each_script_glyph_is_reported(clean: tuple[Figure, Axes], glyph: str) -
     ax.set_xlabel(f"K{glyph} (nM)")
     (issue,) = found(fig, "script-glyph")
     assert f"(U+{ord(glyph):04X})" in issue.message
+
+
+# No font of the styles, nor one that they fall back on, has the characters that are named here.
+@pytest.mark.filterwarnings(MISSING_GLYPH_WARNING)
+@pytest.mark.parametrize(
+    ("text", "named"),
+    [
+        ("\u4e2d", ["U+4E2D"]),
+        ("\u6587 a \u4e2d\u4e2d", ["U+4E2D", "U+6587"]),
+        ("first\n\u4e2d", ["U+4E2D"]),
+        ("$x$ \u4e2d", ["U+4E2D"]),
+        ("\u4e2d $x$ \u6587", ["U+4E2D", "U+6587"]),
+        ("$\u4e2d$", ["U+4E2D"]),
+        ("$\\mathrm{\u4e2d}$", ["U+4E2D"]),
+        ("$x$\n\u4e2d", ["U+4E2D"]),
+        ("\u00a4 $x$ \u4e2d", ["U+4E2D"]),
+        ("\\$5 \u4e2d", ["U+4E2D"]),
+        ("x\U0001f3fd", ["U+1F3FD"]),  # Matplotlib 3.11 warns about the letter.
+    ],
+)
+def test_each_missing_character_is_named_at_every_check(
+    clean: tuple[Figure, Axes], text: str, named: list[str]
+) -> None:
+    fig, ax = clean
+    ax.set_title(text)
+    for _ in range(2):  # Matplotlib caches the layout of a text and warns about it once.
+        (issue,) = found(fig, "missing-glyph")
+        assert issue.message.startswith("axes 0 title ")
+        problem = issue.message.split("draws a placeholder for ", 1)[1]
+        assert re.findall(r"\(([^)]*)\)", problem) == named
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "C\u03b1 RMSF (\u00c5)",
+        "caf\u00e9 5 \u00b1 1 \u00b5m",
+        "\u00a4 5",
+        "\u00a4 $x$",  # A currency sign, which also stands in for a missing character.
+        r"$x \ast y$",  # Computer Modern has the asterisk at the code of the currency sign.
+        r"$\propto\ \sim\ \cdot$",
+        r"$\left[\frac{a}{b}\right]$ and \$5",
+        r"cost: \$5",
+        "",
+    ],
+)
+@pytest.mark.parametrize("style", mplplots.STYLES)
+def test_characters_that_the_fonts_have_pass(text: str, style: str) -> None:
+    mplplots.use(style)
+    fig = plt.figure(figsize=(3.0, 2.0))
+    fig.text(0.5, 0.5, text)
+    assert not found(fig, "missing-glyph", style=style)
+
+
+def test_a_character_from_another_font_of_the_text_passes(clean: tuple[Figure, Axes]) -> None:
+    fig, ax = clean
+    # STIX General has the relation, and Matplotlib's DejaVu Sans Mono does not.
+    ax.set_xlabel("a \u2a7d b", family=["DejaVu Sans Mono", "STIXGeneral"])
+    assert not found(fig, "missing-glyph")
+
+
+@pytest.mark.filterwarnings(MISSING_GLYPH_WARNING)
+@pytest.mark.parametrize("character", ["\u2009", "\u202f", "\u212b"])
+def test_a_character_is_missing_when_matplotlib_warns_about_it(
+    clean: tuple[Figure, Axes], character: str
+) -> None:
+    fig, ax = clean
+    # Matplotlib 3.11 draws these with other glyphs of a font that lacks them, 3.8 does not.
+    ax.set_xlabel(f"1{character}m")
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        fig.savefig(os.devnull, format="png")
+    warned = any(str(w.message).startswith("Glyph ") for w in caught)
+    assert bool(found(fig, "missing-glyph")) == warned
+
+
+@pytest.mark.filterwarnings(MISSING_GLYPH_WARNING)
+def test_missing_combining_marks_are_named_and_their_letters_are_not(
+    clean: tuple[Figure, Axes],
+) -> None:
+    fig, ax = clean
+    # The font maps the letters and U+00C0, the A with a grave accent, but no combining mark.
+    # Matplotlib 3.11 draws "A\u0300" as U+00C0, 3.8 does not, and for a missing mark 3.11 warns
+    # about its letter.
+    ax.set_xlabel("A\u0300 x\u0304 x\u0305", family="cmr10")
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        fig.savefig(os.devnull, format="png")
+    grave = any(str(w.message).startswith(f"Glyph {0x300} ") for w in caught)
+    (issue,) = found(fig, "missing-glyph")
+    named = re.findall(r"\((U\+\w+)\)", issue.message)
+    assert named == (["U+0300"] if grave else []) + ["U+0304", "U+0305"]
+
+
+def test_only_text_that_matplotlib_sets_as_math_is_parsed_as_math(
+    clean: tuple[Figure, Axes],
+) -> None:
+    fig, ax = clean
+    ax.text(0.5, 0.5, r"$\notacommand$", parse_math=False)
+    assert not found(fig, "missing-glyph")
+
+
+def test_text_set_by_tex_is_not_checked_for_its_glyphs() -> None:
+    text = Text(text="\u4e2d")
+    context: Any = SimpleNamespace(scene=check._Scene(texts=[check._Text(text, "figure", "text")]))
+    assert list(check._check_missing_glyph(context))
+    text.set_usetex(True)  # Drawing it, as check_figure does, would need LaTeX.
+    assert not list(check._check_missing_glyph(context))
+
+
+def test_the_missing_glyph_rule_does_not_repeat_what_matplotlib_says(
+    clean: tuple[Figure, Axes], caplog: pytest.LogCaptureFixture
+) -> None:
+    fig, ax = clean
+    ax.set_xlabel("$y$ \u4e2d")
+    ax.set_ylabel("\u4e2d y", family=["No Such Font Family", "DejaVu Sans"])
+
+    def said(ignore: tuple[str, ...]) -> list[str]:
+        """Return the warnings and log entries of a second check, whose layouts are cached."""
+        caplog.clear()
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            check_figure(fig, ignore=ignore)
+        return [str(w.message) for w in caught if w.category is UserWarning] + caplog.messages
+
+    said(())
+    assert said(()) == said(("missing-glyph",))
+
+
+def test_missing_math_characters_are_found_with_matplotlibs_log_silenced(
+    clean: tuple[Figure, Axes], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fig, ax = clean
+    logger = logging.getLogger("matplotlib.mathtext")
+    monkeypatch.setattr(logger, "disabled", True)
+    ax.set_xlabel("$z$ \u4e2d")
+    assert found(fig, "missing-glyph")
+    assert "warning" not in vars(logger)
+
+    def quiet(*_: object, **__: object) -> None:
+        """Log nothing."""
+
+    monkeypatch.setitem(vars(logger), "warning", quiet)
+    assert found(fig, "missing-glyph")
+    assert vars(logger)["warning"] is quiet
 
 
 def test_allow_font_sizes(clean: tuple[Figure, Axes]) -> None:
@@ -443,6 +602,16 @@ def test_assert_figure_warns_once_per_warning_and_raises_only_for_errors(
     ]
 
 
+def test_assert_figure_passes_every_option_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    passed: dict[str, object] = {}
+    monkeypatch.setattr(check, "check_figure", lambda _fig, **options: passed.update(options) or [])
+    options: dict[str, Any] = {
+        name: object() for name in inspect.signature(check_figure).parameters if name != "fig"
+    }
+    assert_figure(plt.figure(), **options)
+    assert passed == options
+
+
 # Cases beyond the rule table: where a rule could misfire, and more unusual figures.
 
 
@@ -586,6 +755,21 @@ def test_the_texts_of_a_3d_axes_are_checked_but_not_measured() -> None:
         "axes 0 text 'far'",
     }
     assert "axes 0 text 'far'" not in subjects(fig, "off-canvas")
+
+
+def test_flat_text_on_a_3d_axes_is_measured() -> None:
+    mplplots.use()
+    fig = plt.figure(figsize=(3.0, 3.0))
+    ax = fig.add_subplot(projection="3d")
+    ax.text2D(0.95, 0.5, "beside the plot", transform=ax.transAxes)
+    ax.annotate("above", (0.5, 1.2), xycoords="axes fraction")
+    ax.add_artist(AnchoredText("below", loc="lower left", bbox_to_anchor=(100.0, -20.0)))
+    ax.text(50.0, 0.5, 0.5, "far")
+    assert subjects(fig, "off-canvas") == {
+        "axes 0 text 'beside the plot'",
+        "axes 0 annotation 'above'",
+        "axes 0 text 'below'",
+    }
 
 
 def test_tick_labels_outside_the_view_are_not_inspected() -> None:
@@ -875,6 +1059,75 @@ def test_default_colors_of_an_annotation_box_are_reported(clean: tuple[Figure, A
         )
     )
     assert subjects(fig, "default-color") == {"axes 0 FancyBboxPatch", "axes 0 FancyArrowPatch"}
+
+
+def test_a_legend_key_in_a_default_color_that_no_mark_has_is_reported_once(
+    clean: tuple[Figure, Axes],
+) -> None:
+    fig, ax = clean
+    keys = [
+        Patch(facecolor="#c7e9c0", edgecolor="#4f9d58", label="Control"),
+        Patch(edgecolor="#4f9d58", label="Treated"),  # No face color.
+        Line2D([], [], color="C1", linestyle="--", label="Threshold"),
+    ]
+    ax.legend(handles=keys)
+    (issue,) = found(fig, "default-color")
+    assert issue.message.startswith("axes 0 legend 'Control', 'Treated', 'Threshold' key: color ")
+    assert "#1f77b4" in issue.message
+    fig.legend(handles=keys[2:], title="Lines")
+    assert subjects(fig, "default-color") == {
+        "axes 0 legend 'Control', 'Treated', 'Threshold' key",
+        "figure legend 'Lines' key",
+    }
+
+
+def test_a_legend_key_of_a_reported_mark_is_not_reported(clean: tuple[Figure, Axes]) -> None:
+    fig, ax = clean
+    ax.plot([0, 1], [1, 0], color="C0", label="line")
+    ax.errorbar([0, 1], [1, 0], yerr=0.1, color="C1", capsize=2, label="points")
+    ax.bar([0.5], [0.5], color="C2", label="bar")
+    ax.legend(frameon=True, facecolor="C3")  # The frame is not a key.
+    assert not any("legend" in subject for subject in subjects(fig, "default-color"))
+
+
+def test_a_legend_key_in_any_color_of_a_reported_mark_is_not_reported(
+    clean: tuple[Figure, Axes],
+) -> None:
+    fig, ax = clean
+    ax.scatter([0, 1, 2], [0, 1, 2], c=["C0", "C1", "C2"])
+    keys = [Patch(color=f"C{i}", label=f"class {i}") for i in range(4)]
+    ax.legend(handles=keys[:3])
+    assert subjects(fig, "default-color") == {"axes 0 PathCollection"}
+    ax.legend(handles=[Patch(facecolor="C0", edgecolor="C3", label="class 3")])
+    assert any(
+        "legend" in i.message and "#d62728" in i.message for i in found(fig, "default-color")
+    )
+
+
+def test_a_hidden_legend_key_is_not_reported(clean: tuple[Figure, Axes]) -> None:
+    fig, ax = clean
+    legend = ax.legend(handles=[Patch(label="proxy")])
+    assert found(fig, "default-color")
+    legend.get_patches()[0].set_visible(False)
+    assert not found(fig, "default-color")
+
+
+@pytest.mark.parametrize("kind", ["scatter", "image"])
+def test_legend_keys_in_the_colors_of_a_color_map_are_not_reported(kind: str) -> None:
+    mplplots.use("GraphPadPrism")  # Its markers take their edge color from the line.
+    fig = plt.figure(figsize=(3.0, 3.0))
+    ax = mplplots.add_axes_inches(fig, 0.8, 0.6, 2.0, 2.0)
+    mapped: PathCollection | AxesImage
+    if kind == "scatter":
+        mapped = ax.scatter([0, 1], [0, 1], c=[0, 1], cmap="tab10", vmin=0, vmax=9)
+        legend = ax.legend(*mapped.legend_elements())
+        assert [to_hex(key.get_color()) for key in legend.get_lines()] == ["#1f77b4", "#ff7f0e"]
+    else:
+        mapped = ax.imshow([[0, 1]], cmap="tab10", vmin=0, vmax=9)
+        ax.legend(handles=[Patch(facecolor=mapped.cmap(1), label="class 1")])
+    assert not found(fig, "default-color", style="GraphPadPrism")
+    mapped.set_visible(False)  # Then no drawn mark has the color.
+    assert len(found(fig, "default-color", style="GraphPadPrism")) == 1
 
 
 def test_unicode_minus_follows_the_style(clean: tuple[Figure, Axes]) -> None:

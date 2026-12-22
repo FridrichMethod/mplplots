@@ -15,6 +15,10 @@ All notable changes to mplplots are recorded here. The format follows
   next one, which removes an unfinished copy and keeps a previous one.
 - The package ships a `py.typed` marker, so mypy checks calls to mplplots in the projects that use
   it instead of treating every mplplots name as `Any`.
+- `check_figure` has a new error rule, `missing-glyph`: text with a character that its font lacks,
+  which Matplotlib draws as a box or, in a line with math text, as a currency sign. The message
+  names each character (`U+221D`). A figure that passed `assert_figure` with such a placeholder now
+  fails it.
 
 ### Changed
 
@@ -33,9 +37,13 @@ All notable changes to mplplots are recorded here. The format follows
     is installed, as in a figure checked after its `mplplots.context` block.
   - `text-overlap` warns about upright tick labels on one line with less than 1 pt between them,
     which read as one number (`10001250`); labels of one character may touch.
-  - `default-color` covers the boxes and arrows of texts, annotations and annotation boxes.
+  - `default-color` covers the boxes and arrows of texts, annotations and annotation boxes. It also
+    reports a legend, once, for a key in a default-cycle color that no plotted mark has, such as a
+    proxy made without a color; keys in the colors of a color-mapped scatter or image are fine.
   - `script-glyph` covers the superscript and subscript letters U+1D2C to U+1D6A and U+2C7C.
   - The text rules cover the label of a quiver key.
+  - `off-canvas` and `text-overlap` measure flat text on 3D axes (`ax.text2D`, annotations,
+    anchored text). Only text placed in 3D is not measured.
 - The percent axis of a `plot_distribution` panel drawn without a lower y limit starts at zero, as
   for `ax.hist`, instead of up to one major tick below it. An unset top limit can round to a
   different tick, even with `bottom=0`.
@@ -85,6 +93,8 @@ All notable changes to mplplots are recorded here. The format follows
 - The style guide's annotation for Cohen's d prints an apostrophe instead of a raised prime, and
   its rules C2 and C3 state the alphas that `plot_distribution` and bars use, as `docs/colors.md`
   now does.
+- The documentation says that `assert_figure` emits its `StyleWarning`s only for a figure without
+  errors; with errors it raises `StyleError`, which lists the errors alone.
 - `docs/styles.md` no longer says that a figure made earlier keeps the old look: fonts, autoscaled
   limits, minor ticks, save resolution and the PDF font type follow the settings in effect when the
   figure is drawn or saved. It also notes the math symbols that the GraphPadPrism style draws as a
