@@ -101,9 +101,9 @@ any project.
 | Figure | No figure size is set. Saved at 600 dpi and shown on screen at 150 dpi. Saved files are not cropped, so they keep the figure's size; pass `bbox_inches="tight"` to `savefig` to crop to the drawn content. |
 | Text | Arial Regular 8 pt (see [Fonts](#fonts)) for every text element: tick labels, axis labels, axes and figure titles, figure-level labels, and the legend and its title. Math text (`$...$`) uses the same font: variables such as `$x$` in Arial Italic, and function names such as `$\sin$`, numbers, and operators upright. Negative tick labels use the ASCII hyphen-minus. Axis labels sit 3 pt from the tick labels. |
 | Vector output | PDF and PostScript embed fonts as TrueType (Type 42), so text stays editable and passes journal checks that reject Type 3 fonts. SVG stores glyphs as paths. |
-| Axes | 0.8 pt axis lines, with the top and right spines removed. Autoscaled limits are rounded out to tick values. |
+| Axes | 0.8 pt axis lines, with the top and right spines removed. Autoscaled limits are rounded out to tick values. Before Matplotlib 3.9.1, an axis too short for two tick intervals (up to about 0.65 in wide or 0.4 in tall, and 0.9 in or 0.6 in under GraphPadPrism) can fail to draw with an `IndexError`: call `ax.locator_params(axis="x", nbins=3)`, or `axis="y"` for a short y-axis, right after plotting. |
 | Ticks | Major ticks 0.8 pt wide and 3.5 pt long, minor ticks 0.6 pt wide and 2 pt long, shown on both axes, one halfway between each pair of major ticks (see [Minor ticks of the styles](ticks.md#minor-ticks-of-the-styles)). |
-| Lines & markers | 2 pt lines; give each curve its own width when several share a panel. 3 pt markers (`lines.markersize`; drawn 4 pt across with Matplotlib's 1 pt marker edge), black unless the call sets their colors. 0.5 pt patch edges. Error-bar caps are 6 pt long (`errorbar.capsize: 3`; a Matplotlib cap is twice `capsize` long). Before Matplotlib 3.10.5 they are also black, whatever the color of the error bars: recolor them with `plt.setp(bars.lines[1], markeredgecolor=color)`, where `bars` is the return value of `errorbar`. |
+| Lines & markers | 2 pt lines; give each curve its own width when several share a panel. 3 pt markers (`lines.markersize`; drawn 4 pt across with Matplotlib's 1 pt marker edge), black unless the call sets `markerfacecolor` and `markeredgecolor`; `color` alone does not color them, so the keys of a scatter's `legend_elements()` are black unless each gets `key.set(markerfacecolor=key.get_color(), markeredgecolor=key.get_color())` before the call to `ax.legend`. 0.5 pt patch edges. Error-bar caps are 6 pt long (`errorbar.capsize: 3`; a Matplotlib cap is twice `capsize` long). Before Matplotlib 3.10.5 they are also black, whatever the color of the error bars: recolor them with `plt.setp(bars.lines[1], markeredgecolor=color)`, where `bars` is the return value of `errorbar`. |
 | Legend | No frame, placed in the upper right, with short handles (1.2 font sizes) and tight spacing. |
 
 For every setting, see the [style file](../src/mplplots/styles/Personal.mplstyle).
@@ -220,6 +220,11 @@ No figure size is set, and saved files are not cropped, so they keep the figure'
 Both styles ask for Arial. If Arial is not installed (common on Linux and HPC clusters), they fall
 back without warnings to Helvetica or an Arial-compatible clone (Liberation Sans, Arimo, Nimbus
 Sans), and finally to DejaVu Sans, which ships with Matplotlib. Math text follows the same chain.
+Nimbus Sans is usually installed as an OpenType CFF font, which Matplotlib cannot embed as Type 42:
+Ghostscript cannot read EPS and PS files written with it, and PDFs carry a mismatched font type. For
+those files, install Arial or a TrueType clone such as Liberation Sans.
+The fallback replaces a font that is missing, not a character that Arial lacks, which Matplotlib
+draws as a box; `check_figure` reports it as `missing-glyph`.
 In the GraphPadPrism style, the first math text also logs weight notices for Matplotlib's bundled
 math fonts, which do not change the output (see
 [Where the style departs from Prism](#where-the-style-departs-from-prism)).

@@ -64,9 +64,8 @@ class TestGetColors:
         assert len(get_colors("Blues", 5)) == 5
 
     def test_single_color(self) -> None:
-        result = get_colors("Blues", 1)
-        assert len(result) == 1
-        assert HEX_RE.match(result[0])
+        midpoint = mcolors.to_hex(mpl.colormaps["Blues"](0.3))
+        assert get_colors("Blues", 1, start=0.2, end=0.4) == (midpoint,)
 
     def test_returns_hex_strings(self) -> None:
         for c in get_colors("viridis", 6):
@@ -190,6 +189,24 @@ class TestFamilyPalettes:
     def test_colors_unique(self, name: str) -> None:
         pal = getattr(palettes, name)
         assert len(set(pal)) == len(pal), f"{name} has duplicate colors"
+
+    @pytest.mark.parametrize(
+        ("name", "cmap_name", "start", "end"),
+        [
+            ("BLUES", "Blues", 0.3, 0.8),
+            ("GREENS", "Greens", 0.3, 0.8),
+            ("REDS", "Reds", 0.3, 0.8),
+            ("PURPLES", "Purples", 0.3, 0.8),
+            ("ORANGES", "Oranges", 0.3, 0.8),
+            ("GREYS", "Greys", 0.25, 0.75),
+        ],
+    )
+    def test_samples_documented_range(
+        self, name: str, cmap_name: str, start: float, end: float
+    ) -> None:
+        pal = getattr(palettes, name)
+        cmap = mpl.colormaps[cmap_name]
+        assert (pal[0], pal[-1]) == (mcolors.to_hex(cmap(start)), mcolors.to_hex(cmap(end)))
 
 
 # ---------------------------------------------------------------------------

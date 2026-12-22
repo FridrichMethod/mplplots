@@ -15,10 +15,10 @@ list, `list(BLUES[2:5])`, for `palette` with a numeric `hue` and for the `cmap` 
 | Group | Palettes |
 | --- | --- |
 | Mixed hues | `CUSTOM`, `PASTEL`, `WARM`, `COOL`, `EARTH` |
-| Single color family (from `CUSTOM`) | `OCEAN`, `ROSE`, `FOREST`, `LAVENDER`, `SUNSET`, `COASTAL` |
+| Single color family (from `CUSTOM`) | `OCEAN`, `ROSE`, `FOREST`, `LAVENDER`, `SUNSET` |
 | Seasonal | `SPRING`, `SUMMER`, `AUTUMN`, `WINTER` |
 | Time of day | `DAWN`, `DUSK` |
-| Thematic | `CANDY`, `SMOKE`, `VINTAGE`, `NORDIC`, `MEADOW`, `CORAL`, `TROPICAL`, `POWDER` |
+| Thematic | `CANDY`, `SMOKE`, `VINTAGE`, `NORDIC`, `MEADOW`, `CORAL`, `COASTAL`, `TROPICAL`, `POWDER` |
 
 <details>
 <summary>Show all 25 palettes</summary>

@@ -12,6 +12,7 @@ from mplplots.palettes import (
     BLUES,
     CUSTOM,
     GREENS,
+    GREYS,
     ORANGES,
     PURPLES,
     REDS,
@@ -73,8 +74,15 @@ save(fig, "custom_multiline")
 # ---------------------------------------------------------------------------
 # 2. Colormap-derived family swatches
 # ---------------------------------------------------------------------------
-families = {"BLUES": BLUES, "GREENS": GREENS, "REDS": REDS, "PURPLES": PURPLES, "ORANGES": ORANGES}
-fig = plt.figure(figsize=(4, 1.9))
+families = {
+    "BLUES": BLUES,
+    "GREENS": GREENS,
+    "REDS": REDS,
+    "PURPLES": PURPLES,
+    "ORANGES": ORANGES,
+    "GREYS": GREYS,
+}
+fig = plt.figure(figsize=(4, 2.2))
 swatches(fig, families, left=0.75, bottom=0.1, cell=(0.4, 0.2), gap=0.1)
 suptitle_inches(fig, "Colormap-derived families")
 save(fig, "color_families")

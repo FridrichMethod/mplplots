@@ -44,7 +44,8 @@ def save_figure(
     whole, and missing parent directories are created. The saved files have the figure's size
     whatever ``savefig.bbox`` is set to. SVG is written without a date and with a fixed id salt,
     PDF without a creation date, so saving the same figure twice gives identical PNG, PDF and
-    SVG files.
+    SVG files. Before Matplotlib 3.10, an SVG with an artist clipped to a shape, such as anything
+    in polar axes, can get new clip ids at each save.
 
     Args:
         fig: The figure to save.

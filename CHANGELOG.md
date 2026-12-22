@@ -107,6 +107,14 @@ All notable changes to mplplots are recorded here. The format follows
 - `docs/colors.md` says that `get_colors` needs `start=0, end=1` for all colors of a qualitative
   colormap, and that seaborn needs a palette as a list for a numeric `hue` and for the `cmap` of a
   heatmap.
+- `docs/colors.md` lists `COASTAL`, which alternates teal and sand, with the thematic palettes
+  instead of the single color families, and its swatches of the colormap families now include
+  `GREYS`. No palette changes.
+- `docs/styles.md` explains three cases: in the Personal style `color` alone does not color markers,
+  so the keys of a scatter's `legend_elements()` are black unless they are recolored before the
+  legend is made; EPS and PS files written with the Nimbus Sans fallback cannot be read by
+  Ghostscript; and before Matplotlib 3.9.1 a very short axis can fail to draw with an
+  `IndexError`, which `ax.locator_params(axis="x", nbins=3)` (or `axis="y"`) avoids.
 
 ## [0.6.0] - 2026-12-04
 

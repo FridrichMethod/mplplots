@@ -21,7 +21,8 @@ paths = mpp.save_figure(fig, "figures/fig01", caption="Signal after the pulse.")
 - Output is reproducible: the PDF and SVG carry no date, so saving the same figure again writes the
   same bytes, and a file that changes under version control is a figure that changed. The raster
   formats (PNG, TIFF, JPEG, WebP, ...) and PGF are reproducible too; SVGZ, PS and EPS, which
-  `formats` also accepts, record the time of the save.
+  `formats` also accepts, record the time of the save. Before Matplotlib 3.10, an SVG with an artist
+  clipped to a shape, such as anything in polar axes, can get new clip ids at each save.
 - SVG stores text as paths, so it looks the same on a machine without Arial;
   `editable_svg_text=True` keeps it as text. Under both styles (`pdf.fonttype: 42`), the PDF keeps
   text editable as TrueType; `save_figure` does not set the PDF font type itself.

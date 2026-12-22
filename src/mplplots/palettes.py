@@ -198,20 +198,6 @@ SUNSET: tuple[str, ...] = (
     "#E8B894",
 )
 
-COASTAL: tuple[str, ...] = (
-    "#B8D8D4",
-    "#D4CCB4",
-    "#A4C8CC",
-    "#C8C4A8",
-    "#98BCC4",
-    "#D0C8B0",
-    "#A8CCC4",
-    "#C4C0AC",
-    "#90B4BC",
-    "#CCC8B8",
-    "#A0C0C0",
-)
-
 # ---------------------------------------------------------------------------
 # Seasonal palettes (CUSTOM hue mix shifted by season)
 # ---------------------------------------------------------------------------
@@ -390,6 +376,20 @@ CORAL: tuple[str, ...] = (
     "#DCC0BC",
     "#A8CCC4",
     "#E8C4B4",
+)
+
+COASTAL: tuple[str, ...] = (
+    "#B8D8D4",
+    "#D4CCB4",
+    "#A4C8CC",
+    "#C8C4A8",
+    "#98BCC4",
+    "#D0C8B0",
+    "#A8CCC4",
+    "#C4C0AC",
+    "#90B4BC",
+    "#CCC8B8",
+    "#A0C0C0",
 )
 
 TROPICAL: tuple[str, ...] = (
