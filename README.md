@@ -52,7 +52,7 @@ Both images are shown at the same scale: Matplotlib's default 6.4 by 4.8 in canv
 pip install git+https://github.com/FridrichMethod/mplplots.git
 ```
 
-mplplots needs Python 3.12 or newer and Matplotlib 3.8 or newer. It is not on PyPI; to pin a
+mplplots needs Python 3.12 or newer and Matplotlib 3.8.1 or newer. It is not on PyPI; to pin a
 release, install its tag:
 `pip install git+https://github.com/FridrichMethod/mplplots.git@v0.6.0`.
 [`CHANGELOG.md`](CHANGELOG.md) lists what each release changed. Install Arial for final figures;

@@ -7,13 +7,15 @@ name = "mplplots"
 version = "0.6.0"
 description = "Visual styling helpers for Matplotlib/Seaborn"
 authors = [{ name = "Zhaoyang Li", email = "zhaoyangli@stanford.edu" }]
-license = { file = "LICENSE" }
+license = "MIT"
+license-files = ["LICENSE"]
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = ["matplotlib>=3.8"]
+dependencies = ["matplotlib>=3.8.1"]
 
 [project.optional-dependencies]
 dev = [
+    "mypy",
     "numpy",
     "pre-commit",
     "pytest",
@@ -62,6 +64,10 @@ extend-exclude = [
     "build",
     "dist",
 ]
+
+# The standalone installer also runs on Python 3.11.
+[tool.ruff.per-file-target-version]
+"install_skill.py" = "py311"
 
 [tool.ruff.lint]
 select = [

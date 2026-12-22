@@ -13,6 +13,8 @@ All notable changes to mplplots are recorded here. The format follows
   a local checkout. The installer preserves local edits and checks for links before and
   after the download. Its lock ends with its process, so a killed run does not block the
   next one, which removes an unfinished copy and keeps a previous one.
+- The package ships a `py.typed` marker, so mypy checks calls to mplplots in the projects that use
+  it instead of treating every mplplots name as `Any`.
 
 ### Changed
 
@@ -37,6 +39,10 @@ All notable changes to mplplots are recorded here. The format follows
 - The percent axis of a `plot_distribution` panel drawn without a lower y limit starts at zero, as
   for `ax.hist`, instead of up to one major tick below it. An unset top limit can round to a
   different tick, even with `bottom=0`.
+- mplplots needs Matplotlib 3.8.1 or newer. Matplotlib 3.8.0 reads a pair of color strings as one
+  color with an alpha, so a two-color palette slice such as `OCEAN[:2]` failed as `color=`.
+- The package metadata names the license by its SPDX identifier, `MIT`, so building mplplots with a
+  current setuptools no longer prints a deprecation warning.
 
 ### Fixed
 
