@@ -9,8 +9,10 @@ Every `python` block below runs as written, in order, in one session that starts
 
 ## Applying the style
 
-Apply the style once, before the first figure is created: Matplotlib reads its settings when it
-creates an artist, so a figure made earlier keeps the old look.
+Apply the style once, before the first figure is created, and save each figure while the style is
+applied: Matplotlib reads some settings (sizes, widths, colors) when it creates an artist and
+others (fonts, autoscaled limits, minor ticks, save resolution, PDF font type) when it draws or
+saves.
 
 ```python
 mpp.use()  # the Personal style; mpp.use("GraphPadPrism") applies another packaged style
@@ -29,9 +31,9 @@ mpp.assert_figure(fig)
 mpp.save_figure(fig, "quick_start", caption="Signal after the pulse.")
 ```
 
-`with mpp.context():` applies the style inside a block only, and
-`plt.style.use("mplplots.styles.Personal")` loads it without importing mplplots. Final figures
-need Arial Regular and Italic; without them the style falls back silently to Helvetica, an
+`with mpp.context():` applies the style inside a block only, so check and save the figure inside
+it. `plt.style.use("mplplots.styles.Personal")` loads the style without importing mplplots. Final
+figures need Arial Regular and Italic; without them the style falls back silently to Helvetica, an
 Arial-compatible clone or DejaVu Sans. `mpp.add_custom_fonts(path)` registers font files.
 
 ## Typography
@@ -54,9 +56,9 @@ Arial-compatible clone or DejaVu Sans. `mpp.add_custom_fonts(path)` registers fo
 - **T6.** Minus signs are the ASCII hyphen-minus in tick labels and in hand-written text alike.
   The style sets `axes.unicode_minus: False`, so a tick label `-2` matches a label such as
   `"Contrast (A - B)"`. Never paste U+2212 into a label.
-- **T7.** A statistics annotation is one `$...$` per line with upright metric names
-  (`rf"$\mathrm{{Cohen's}}\ d = {d:.2f}$"`, `rf"$n = {n}$"`), `linespacing=1.35`, placed in a
-  panel corner in axes coordinates, without a frame.
+- **T7.** A statistics annotation is one `$...$` per line, with upright metric names outside it,
+  since math text turns an apostrophe into a prime (`rf"Cohen's $d = {d:.2f}$"`, `rf"$n = {n}$"`),
+  `linespacing=1.35`, placed in a panel corner in axes coordinates, without a frame.
 
 ```python
 d, n = 0.82, 6
@@ -65,7 +67,7 @@ ax.plot(x, 40.0 * np.exp(-x / 3.0), color=GREEN.edge, linewidth=1.2)
 ax.set_title("Energy after the pulse")
 mpp.auto_ticks(ax, left=0.0, right=10.0, bottom=0.0, top=50.0)  # five intervals of 10 (L2)
 ax.set(xlabel="Time $t$ (s)", ylabel="Energy (kJ mol$^{-1}$)")
-stats = "\n".join([rf"$\mathrm{{Cohen's}}\ d = {d:.2f}$", rf"$n = {n}$"])
+stats = "\n".join([rf"Cohen's $d = {d:.2f}$", rf"$n = {n}$"])
 ax.text(0.97, 0.95, stats, transform=ax.transAxes, ha="right", va="top", linespacing=1.35)
 mpp.assert_figure(fig)
 plt.close(fig)
@@ -87,6 +89,8 @@ ax.set_ylabel("Area (\u00c5\u00b2)")  # a precomposed superscript two (T5)
   box is an explicit exception: `mpp.box_axes(ax)`.
 - **L2.** Minor ticks are on, one halfway between each pair of major ticks. Call
   `mpp.auto_ticks(ax)` on each panel after plotting, so each axis starts and ends on a major tick.
+  When panels share an axis, plot all of them before the first call: the limits set through one
+  panel apply to the others and stop autoscaling, so data drawn later can fall outside the axes.
   Pass a limit when the figure needs its value (a zero baseline, a range shared by panels) or when
   the axis comes out with fewer than five major intervals. `auto_ticks` keeps a passed limit and
   puts a major tick on it when a round spacing fits. Check the ends, especially when fixing both
@@ -166,18 +170,20 @@ plt.close(fig)
   figure whose colors all come from a color map (C8) takes none from the palette, and a project
   whose figures are all such needs no palette module.
 - **C2.** The edge carries identity: lines, marker edges, bar borders. The fill is its pale
-  partner, drawn under alpha: bands, bar faces, scatter faces. An edge is darker than its fill.
-- **C3.** Alphas: `SCATTER_ALPHA` 0.6 for dots, histogram and density fills; `BAND_ALPHA` 0.5 for
-  mean +/- SEM and confidence bands; `LINE_ALPHA` 0.95 for curves. Judge a fill at its alpha: one
-  that looks right at full opacity can vanish at 0.5.
+  partner, drawn under alpha in bands, distribution fills and scatter faces, and opaque in bars.
+  An edge is darker than its fill.
+- **C3.** Alphas: `SCATTER_ALPHA` 0.6 for dots; `BAND_ALPHA` 0.5 for mean +/- SEM and confidence
+  bands and the fill of `plot_distribution`; `LINE_ALPHA` 0.95 for curves. Judge a fill at its
+  alpha: one that looks right at full opacity can vanish at 0.5.
 - **C4.** A hue has at most two lightness levels, each a fill and edge pair. A further member of
-  a family is derived with `lighten()`, not given a new constant. A third level would compress
-  the contrast between the two that the comparison rests on.
+  a family is derived with `lighten()`, not given a new constant. Lighten the darker level, since
+  the derived edge must still meet C7. A third level would compress the contrast between the two
+  that the comparison rests on.
 - **C5.** A second variable within one hue uses a channel other than color: the dash pattern
   `SECONDARY_LINESTYLE`, hollow markers (`facecolor="white"`), hollow bars (`facecolor="none"`).
 - **C6.** Series that share an axis stay distinguishable without color: keep a marker, line
   style, hatch, direct label or position cue. Grayscale prints and color-vision deficiency
-  remove hue first.
+  remove hue first. A third line style is `":"`: the short legend key draws `"-."` without its dot.
 - **C7.** An edge drawn at `LINE_ALPHA` on white has a contrast ratio of at least 3. A lighter
   warm hue (yellow, orange) is a per-role exception with its own floor and a non-color cue
   (`check_palette(floors=...)`). The ratio is a screening floor, not a replacement for looking
@@ -197,9 +203,8 @@ mpp.plot_mean_sem(ax, x, mean, sem, fill=GREEN.fill, edge=GREEN.edge, label="Res
 mpp.plot_mean_sem(
     ax, x, mean + 0.6, sem, fill=GREEN.fill, edge=GREEN.edge, linestyle=dashed, label="Stimulated"
 )
-mpp.plot_mean_sem(
-    ax, x, mean - 0.4, sem, fill=GRAY.fill, edge=GRAY.edge, label="Reference", zorder=5.0
-)  # the reference on top (L6)
+dotted = {"fill": GRAY.fill, "edge": GRAY.edge, "linestyle": ":"}  # differs without color (C6)
+mpp.plot_mean_sem(ax, x, mean - 0.4, sem, **dotted, label="Reference", zorder=5.0)  # on top (L6)
 mpp.auto_ticks(ax, left=0.0, right=10.0)
 ax.set(xlabel="Time (s)", ylabel="Signal (a.u.)")
 mpp.legend_inches(ax, 3.2, 1.9)  # beside the axes, level with their top
@@ -207,17 +212,19 @@ mpp.assert_figure(fig)
 plt.close(fig)
 
 assert mpp.contrast_ratio(GREEN.edge, alpha=mpp.LINE_ALPHA) >= 3.0  # C7
-lighter_edge = mpp.lighten(GREEN.edge, 0.3)  # a further member of the green family (C4)
+mid_edge = mpp.lighten("#006d2c", 0.3)  # a further green, from the family's darker level (C4)
+assert mpp.contrast_ratio(mid_edge, alpha=mpp.LINE_ALPHA) >= 3.0
 ```
 
 ## Layout and size
 
 - **S1.** A figure's width is a column preset (`mpp.COLUMN_WIDTHS`: single 3.5, onehalf 5.0,
   double 7.0 in; `mpp.figure_size`) or follows from its axis lengths (`mpp.grid_inches`).
-- **S2.** Figure size, axis lengths and margins are chosen on a 0.1 or 0.25 in grid; gaps may
-  use 0.05 in. They are named inch constants, placed with `grid_inches` or `add_axes_inches`,
-  not with `tight_layout`, constrained layout, `subplots_adjust` or a cropped save, which
-  resize the axes to fit the labels and give the same plot a different size in every figure.
+- **S2.** Figure size, axis lengths, margins and gaps lie on a 0.05 in grid, mostly on multiples
+  of 0.1 or 0.25 in. They are named inch constants, placed with `grid_inches` or
+  `add_axes_inches`, not with `tight_layout`, constrained layout, `subplots_adjust` or a cropped
+  save, which resize the axes to fit the labels and give the same plot a different size in every
+  figure.
 - **S3.** A dimension derived from a physical scale stays exact and unrounded, with its
   derivation beside the constant (`FULL_WIDTH = 2.5 * 143 / 100  # 100 units per 2.5 in`).
   Its figure passes `ignore={"round-inches"}` to the checker, with the derivation as reason.
@@ -303,7 +310,7 @@ for position, values, pair in zip(positions, replicates, pairs):  # the replicat
     ax.scatter(np.full(values.size, position), values, edgecolor=pair.edge, **hollow)
 ax.plot([0.0, 0.0, 1.0, 1.0], [2.4, 2.45, 2.45, 2.4], color="black", linewidth=0.8)
 ax.text(0.5, 2.48, mpp.significance_stars(q), ha="center", va="bottom")
-mpp.auto_ticks(ax, bottom=0.0, top=3.0)  # before the group labels, which it would replace
+mpp.auto_ticks(ax, bottom=0.0, top=3.0)  # after plotting (L2)
 ax.set_xticks(positions, groups)
 ax.xaxis.set_minor_locator(NullLocator())  # a categorical axis has no minor ticks (L2)
 ax.set(xlim=(-0.6, 1.6), ylabel="Activity (a.u.)")
@@ -321,6 +328,8 @@ treated = mpp.plot_distribution(
 reference = mpp.plot_distribution(
     ax, edges, counts_a, sample_a.size, fill=GRAY.fill, edge=GRAY.edge, zorder=4.0
 )  # the reference on top (L6)
+for artist in (ax.lines[-1], reference):  # dashed, to differ without color (C6), as its proxy (L8)
+    artist.set_linestyle(mpp.SECONDARY_LINESTYLE)
 ax.legend([reference, treated], ["Reference", "Treated"])
 mpp.auto_ticks(ax, left=0.0, right=6.0, bottom=0.0)
 ax.set(xlabel="Distance (\u00c5)", ylabel="Percent of samples")

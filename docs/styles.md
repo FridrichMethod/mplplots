@@ -28,13 +28,16 @@ mpp.use("GraphPadPrism")  # another packaged style, by name
 with mpp.context("GraphPadPrism"):  # a style for one block only
     fig, ax = plt.subplots()
     ax.plot([1, 2, 3], [1, 4, 9])
+    mpp.save_figure(fig, "squares")  # inside the block, while the style is applied
 ```
 
 `mpp.use` and `mpp.context` raise `ValueError` for a name that is not in `mplplots.STYLES`. Both
 first return every setting that any packaged style sets to Matplotlib's default, so switching from
 one packaged style to another in a session gives the same settings as applying the second one
-alone. Apply a style before you create the figure: Matplotlib reads the settings when it creates
-an artist, so a figure made earlier keeps the old look.
+alone. Apply a style before you create the figure, and [check](checking.md) and save the figure
+while the style is applied: Matplotlib reads some settings (sizes, widths, colors) when it creates
+an artist and others (fonts, autoscaled limits, minor ticks, save resolution, PDF font type) when
+it draws or saves.
 
 `mplplots.STYLE_PATH` is the path of `GraphPadPrism.mplstyle`, and `mplplots.prism_style()` applies
 it, as `mpp.use("GraphPadPrism")` does.
@@ -52,6 +55,7 @@ plt.style.use("mplplots.styles.Personal")  # for the rest of the session
 with plt.style.context("mplplots.styles.GraphPadPrism"):  # for one block only
     fig, ax = plt.subplots()
     ax.plot([1, 2, 3], [1, 4, 9])
+    fig.savefig("squares.pdf")
 ```
 
 `plt.style.use` applies only the settings in the file, so a setting that only an earlier style
@@ -99,7 +103,7 @@ any project.
 | Vector output | PDF and PostScript embed fonts as TrueType (Type 42), so text stays editable and passes journal checks that reject Type 3 fonts. SVG stores glyphs as paths. |
 | Axes | 0.8 pt axis lines, with the top and right spines removed. Autoscaled limits are rounded out to tick values. |
 | Ticks | Major ticks 0.8 pt wide and 3.5 pt long, minor ticks 0.6 pt wide and 2 pt long, shown on both axes, one halfway between each pair of major ticks (see [Minor ticks of the styles](ticks.md#minor-ticks-of-the-styles)). |
-| Lines & markers | 2 pt lines; give each curve its own width when several share a panel. 3 pt markers (`lines.markersize`; drawn 4 pt across with Matplotlib's 1 pt marker edge), black unless the call sets their colors. 0.5 pt patch edges. Error-bar caps are 6 pt long (`errorbar.capsize: 3`; a Matplotlib cap is twice `capsize` long). |
+| Lines & markers | 2 pt lines; give each curve its own width when several share a panel. 3 pt markers (`lines.markersize`; drawn 4 pt across with Matplotlib's 1 pt marker edge), black unless the call sets their colors. 0.5 pt patch edges. Error-bar caps are 6 pt long (`errorbar.capsize: 3`; a Matplotlib cap is twice `capsize` long). Before Matplotlib 3.10.5 they are also black, whatever the color of the error bars: recolor them with `plt.setp(bars.lines[1], markeredgecolor=color)`, where `bars` is the return value of `errorbar`. |
 | Legend | No frame, placed in the upper right, with short handles (1.2 font sizes) and tight spacing. |
 
 For every setting, see the [style file](../src/mplplots/styles/Personal.mplstyle).
@@ -190,17 +194,26 @@ No figure size is set, and saved files are not cropped, so they keep the figure'
 - **Error-bar ends.** Prism rounds the ends of its error bars and caps. `lines.solid_capstyle`
   reaches only data lines, so Matplotlib's error bars and caps have flat ends: the caps are as
   long as Prism's, but an error bar without caps (`capsize=0`) ends 0.36 pt short at each end.
-- **Font notices with math.** With bold math, Matplotlib looks up its bundled math fonts
-  (Computer Modern, STIX) and the `\mathcal` font in bold. They come in one weight, so the
-  first math text in a session logs about ten `findfont: Failed to find font weight bold for ...`
-  warnings. They do not change the output.
+- **Font notices with math.** With bold math, Matplotlib looks up its bundled math fonts and the
+  `\mathcal` font in bold. Most of them come in one weight, so the first math text in a session
+  logs about ten `findfont: Failed to find font weight bold for ...` warnings. They do not change
+  the output.
   `logging.getLogger("matplotlib.font_manager").setLevel(logging.ERROR)` silences them, along with
   Matplotlib's other font warnings.
+- **Missing math symbols.** Symbols that Matplotlib finds in neither Arial nor Computer Modern
+  come from its STIXGeneral font, whose bold face lacks some of them. It draws those as a currency
+  sign and logs `substituting with a dummy symbol`: among others `$\perp$`, `$\star$`,
+  `$\checkmark$`, and `$\longrightarrow$`. Write `$\bot$` for `$\perp$` and `$\rightarrow$` for
+  `$\longrightarrow$`.
 - **Rotated category labels** and Prism's upward-only error bars on column bar graphs are set in
   the plotting call (`rotation=45`, and `yerr=[np.zeros_like(sd), sd]` for lower errors of 0).
 - **Matplotlib version.** The values are calibrated on Matplotlib 3.11.2. On 3.8, widths and
-  lengths are the same, but tick labels and axis labels sit up to about 0.4 pt elsewhere, and
-  legend rows are 0.3 pt closer per row, so the sixth row of a legend sits about 1.5 pt higher.
+  lengths are the same, but on linear axes tick labels and axis labels without exponents or
+  subscripts sit up to about 0.4 pt elsewhere, and legend rows are 0.3 pt closer per row, so the
+  sixth row of a legend sits about 1.5 pt higher. Before 3.11, in both styles, exponents in Arial
+  sit too high, which moves a label with an exponent, and the axis label of a log axis, by several
+  points: leave more room for them (see [Margins](layout.md#margins)). Subscripts sit about 1 pt
+  too low, which pushes a y label with a subscript about 1 pt away from its axis.
 
 ## Fonts
 

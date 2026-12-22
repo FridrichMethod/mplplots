@@ -30,7 +30,7 @@ all destinations for conflicts before updating them, then switches each client s
 If an update fails, rerun it after resolving the cause.
 
 - Exit 3 reports local edits, extra files, unmanaged directories or links. Review the named
-  path and save your changes elsewhere before retrying.
+  path and move the conflicting files or skill directory elsewhere before retrying.
 - Exit 75 reports that another installer is running. Let it finish. Its lock ends with its
   process, so leave the empty `.mplplots-install.lock` files in `~/.codex/` and `~/.claude/`
   in place.
@@ -61,8 +61,10 @@ the installed package without writing and exits 1 for missing or stale copies. A
 rerun the install command to refresh them. This replaces local edits to the installed copies.
 Keep project-specific colors and conventions in the project palette and agent instructions.
 
-Skip the project copy if the personal skill meets your needs. `--check` only checks project
-copies. Each project's Python environment still needs mplplots to draw figures.
+Skip the project copy if the personal skill meets your needs. Claude Code uses a personal skill
+over a project skill of the same name, so the project copy takes effect there only without
+`~/.claude/skills/mplplots/`. Codex may list both. `--check` only checks project copies. Each
+project's Python environment still needs mplplots to draw figures.
 
 ## Asking for a figure
 

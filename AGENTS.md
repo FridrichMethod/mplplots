@@ -161,8 +161,11 @@ Do not commit or push if either fails. Fix issues first.
   `assert_figure(fig, style="GraphPadPrism", warnings_as_errors=True)`.
 - Save every figure with `save()` from `examples/_common.py`, which calls
   `mplplots.save_figure`: PNG at 600 dpi, SVG and PDF, side by side in `examples/`, uncropped and
-  without timestamps, so rerunning an unchanged script reproduces the files byte for byte.
-- Render with Matplotlib 3.11.2: another version writes its version string into every file.
+  without timestamps, so rerunning an unchanged script in the same environment reproduces the
+  files byte for byte.
+- Render with Matplotlib 3.11.2: another version writes its version string into every file. PNG
+  and PDF bytes also depend on the installed Arial files and library versions, so on another
+  machine compare the SVGs to see which figures changed.
   Rendering needs Arial Regular and Italic installed, and Arial Bold and Bold Italic for
   `styles_demo.py`; the scripts exit without them. After changing a style, the toolkit or a
   script, rerun all three scripts and commit all three formats.

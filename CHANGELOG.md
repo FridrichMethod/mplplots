@@ -18,8 +18,14 @@ All notable changes to mplplots are recorded here. The format follows
 
 - The `mplplots` skill now distinguishes creating, restyling and reviewing figures. It includes
   a runnable single-column example with simulated replicates, checks for both Arial faces and
-  guidance for checking the saved figure at print size. The style guide clarifies axis limits,
-  reference drawing order and uncertainty labels. The packaged styles are unchanged.
+  guidance for checking the saved figure at print size. Its checking step now runs
+  `assert_figure(fig, warnings_as_errors=True)`, and the rules snippet for `AGENTS.md` is
+  reworded. The packaged styles are unchanged.
+- The style guide clarifies axis limits, reference drawing order and uncertainty labels. It asks
+  for a figure to be checked and saved while its style is applied, and for every panel that shares
+  an axis to be plotted before the first `auto_ticks` call. It names `":"` as the third line style,
+  puts sizes, margins and gaps on one 0.05 in grid, and derives a further member of a hue family
+  from the darker level. Two of its examples now tell their series apart in grayscale.
 - `check_figure` reports more, so a figure that passed `assert_figure` before may now fail it:
   - `font-fallback` warns when text renders in another font although the style's first-choice font
     is installed, as in a figure checked after its `mplplots.context` block.
@@ -70,6 +76,14 @@ All notable changes to mplplots are recorded here. The format follows
   vertices.
 - The type annotation of `set_palette` accepts RGB and RGBA tuples, such as those of
   `seaborn.color_palette`, as the function already did at run time.
+- The style guide's annotation for Cohen's d prints an apostrophe instead of a raised prime, and
+  its rules C2 and C3 state the alphas that `plot_distribution` and bars use, as `docs/colors.md`
+  now does.
+- `docs/styles.md` no longer says that a figure made earlier keeps the old look: fonts, autoscaled
+  limits, minor ticks, save resolution and the PDF font type follow the settings in effect when the
+  figure is drawn or saved. It also notes the math symbols that the GraphPadPrism style draws as a
+  currency sign, the black error-bar caps of the Personal style before Matplotlib 3.10.5, and the
+  exponents that sit too high and subscripts that sit too low before Matplotlib 3.11.
 - `docs/colors.md` says that `get_colors` needs `start=0, end=1` for all colors of a qualitative
   colormap, and that seaborn needs a palette as a list for a numeric `hue` and for the `cmap` of a
   heatmap.

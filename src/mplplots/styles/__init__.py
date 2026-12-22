@@ -95,7 +95,9 @@ def context(style: str = DEFAULT_STYLE) -> AbstractContextManager[None]:
     """Return a context manager that applies a packaged style inside a ``with`` block.
 
     Inside the block, every setting that any packaged style sets first returns to Matplotlib's
-    default, as in ``use``. Matplotlib's settings are restored when the block exits.
+    default, as in ``use``. Matplotlib's settings are restored when the block exits, so check
+    and save the figure inside the block: Matplotlib reads some settings, such as the fonts,
+    autoscaled limits and the save resolution, only when it draws or saves.
 
     Args:
         style: The style name, one of ``STYLES``.
