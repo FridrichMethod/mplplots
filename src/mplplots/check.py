@@ -32,7 +32,9 @@ from matplotlib.font_manager import FontProperties
 from matplotlib.layout_engine import PlaceHolderLayoutEngine
 from matplotlib.legend import Legend
 from matplotlib.lines import Line2D
-from matplotlib.patches import Patch
+from matplotlib.markers import CARETLEFT, MarkerStyle
+from matplotlib.patches import FancyArrowPatch, Patch
+from matplotlib.quiver import QuiverKey
 from matplotlib.spines import Spine
 from matplotlib.table import Table
 from matplotlib.text import Annotation, Text
@@ -97,7 +99,8 @@ _RULE_TABLE: tuple[tuple[str, Severity, str], ...] = (
     (
         "font-fallback",
         "warning",
-        "The style's first-choice font is missing, so text uses a fallback.",
+        "Text in a fallback font: the style's first-choice font is missing, or the style is not"
+        " applied when the figure is checked.",
     ),
     ("script-glyph", "error", "Text with a precomposed superscript or subscript character."),
     ("unicode-minus", "warning", "Text with U+2212 when the style sets axes.unicode_minus: False."),
@@ -117,7 +120,11 @@ _RULE_TABLE: tuple[tuple[str, Severity, str], ...] = (
     ("layout-engine", "error", "A figure with a layout engine (tight or constrained)."),
     ("round-inches", "warning", "A figure or axes size or position off the 0.05 in grid."),
     ("off-canvas", "error", "Text or a legend that extends beyond the canvas."),
-    ("text-overlap", "warning", "Texts whose drawn boxes overlap each other."),
+    (
+        "text-overlap",
+        "warning",
+        "Texts whose drawn boxes overlap each other, or tick labels on one line that touch.",
+    ),
     (
         "panel-letter",
         "warning",
@@ -126,7 +133,8 @@ _RULE_TABLE: tuple[tuple[str, Severity, str], ...] = (
     (
         "default-color",
         "warning",
-        "A line, patch or collection in a Matplotlib default-cycle color.",
+        "A line, patch, collection, text box or annotation arrow in a Matplotlib default-cycle"
+        " color.",
     ),
 )
 
@@ -174,8 +182,10 @@ _WEIGHT_NAMES: Mapping[int, str] = {
     800: "heavy",
     900: "black",
 }
-_SCRIPT_GLYPH = re.compile("[\u00b2\u00b3\u00b9\u2070-\u209f]")
+_SCRIPT_GLYPH = re.compile("[\u00b2\u00b3\u00b9\u1d2c-\u1d6a\u2070-\u209f\u2c7c]")
 _MINUS_SIGN = "\u2212"
+# A character, also as math text: "A", "$x$", "$\alpha$".
+_ONE_CHARACTER = re.compile(r".|\$(?:.|\\[A-Za-z]+)\$")
 _PANEL_LETTER = re.compile(r"[A-Za-z]|\([A-Za-z]\)")
 _LEGEND_TEXT_ROLES = frozenset({"legend label", "legend title"})
 _GENERIC_FAMILIES = frozenset({"serif", "sans-serif", "sans", "cursive", "fantasy", "monospace"})
@@ -297,6 +307,17 @@ def _every_axes(fig: Figure) -> Iterator[_AxesBase]:
         yield from walk(ax)
 
 
+def _is_drawn(artist: Artist) -> bool:
+    """Return whether Matplotlib draws an artist whose figure or axes it draws.
+
+    A visible artist is drawn, except an annotation (its text, its offset box) or a connection
+    patch whose data point lies outside the axes.
+    """
+    # The private method with which their draw methods decide it.
+    in_view = getattr(artist, "_check_xy", None)
+    return artist.get_visible() and (not callable(in_view) or bool(in_view(None)))
+
+
 class _TickRecorder:
     """Records the ticks that each axis of a figure draws.
 
@@ -368,7 +389,7 @@ def _collect_figure(
         _add_text(scene, text, owner, _figure_text_role(fig, text))
     for legend in fig.legends:
         _add_legend(scene, owner, legend)
-    scene.marks.extend((owner, mark) for mark in (*fig.lines, *fig.patches) if mark.get_visible())
+    scene.marks.extend((owner, mark) for mark in (*fig.lines, *fig.patches) if _is_drawn(mark))
     for artist in fig.artists:
         _add_artist(scene, owner, artist)
     for index, sub in enumerate(fig.subfigs):
@@ -421,7 +442,7 @@ def _collect_axes(ax: _AxesBase, owner: str, scene: _Scene) -> None:
     if ax.legend_ is not None:
         _add_legend(scene, owner, ax.legend_)
     marks: Sequence[Artist] = (*ax.lines, *ax.patches, *ax.collections)
-    scene.marks.extend((owner, mark) for mark in marks if mark.get_visible())
+    scene.marks.extend((owner, mark) for mark in marks if _is_drawn(mark))
     for index, child in enumerate(ax.child_axes):
         _collect_axes(child, f"{owner} child {index}", scene)
 
@@ -441,11 +462,11 @@ def _add_artist(scene: _Scene, owner: str, artist: Artist, *, measurable: bool =
     """Add a drawn artist of a figure or axes by its kind.
 
     A legend is added as a legend, a text or annotation as itself, a line, patch or collection
-    as a mark, and any other artist (an offset box, a table) by the texts nested in it. This
-    covers the artists placed with ``add_artist``, which a figure keeps in ``artists`` whatever
-    their kind.
+    as a mark, and any other artist (an offset box, a table) by the texts nested in it. The arrow
+    of an annotation and the frame of an offset box are marks as well. This covers the artists
+    placed with ``add_artist``, which a figure keeps in ``artists`` whatever their kind.
     """
-    if not artist.get_visible():
+    if not _is_drawn(artist):
         return
     if isinstance(artist, Legend):
         _add_legend(scene, owner, artist)
@@ -458,6 +479,10 @@ def _add_artist(scene: _Scene, owner: str, artist: Artist, *, measurable: bool =
         role = "table text" if isinstance(artist, Table) else "text"
         for text in _nested_texts(artist):
             _add_text(scene, text, owner, role, measurable=measurable)
+    for name in ("arrow_patch", "patch"):  # The arrow of an annotation, the frame of an offset box.
+        patch = getattr(artist, name, None)
+        if isinstance(patch, Patch) and patch.get_visible():
+            scene.marks.append((owner, patch))
 
 
 def _axis_items(ax: _AxesBase) -> list[tuple[str, Axis]]:
@@ -482,11 +507,14 @@ def _collect_axis(axis: Axis, name: str, owner: str, scene: _Scene) -> None:
 
 
 def _nested_texts(artist: Artist) -> Iterator[Text]:
-    """Yield the drawn texts inside an artist, such as a table or an offset box."""
+    """Yield the drawn texts inside an artist: a table, a quiver key or an offset box."""
     if isinstance(artist, Table):
         for cell in artist.get_celld().values():
             if cell.get_visible():
                 yield cell.get_text()
+        return
+    if isinstance(artist, QuiverKey):  # Its label is not among its children.
+        yield artist.text
         return
     for child in artist.get_children():
         if child.get_visible():
@@ -506,9 +534,13 @@ def _add_legend(scene: _Scene, owner: str, legend: Legend) -> None:
 
 
 def _add_text(scene: _Scene, text: Text, owner: str, role: str, *, measurable: bool = True) -> None:
-    """Add a text if it is drawn: visible and not blank."""
-    if text.get_visible() and text.get_text().strip():
-        scene.texts.append(_Text(text, owner, role, measurable))
+    """Add a text if it is drawn, visible and not blank, and the box around it as a mark."""
+    if not text.get_visible() or not text.get_text().strip():
+        return
+    scene.texts.append(_Text(text, owner, role, measurable))
+    box = text.get_bbox_patch()
+    if box is not None and box.get_visible():
+        scene.marks.append((owner, box))
 
 
 # --- Naming artists in messages -----------------------------------------------------------------
@@ -629,12 +661,31 @@ def _installed(family: str) -> bool:
 
 
 def _check_font_fallback(context: _Context) -> Iterator[tuple[str, str]]:
-    """Report once when the style's first-choice font is not installed."""
+    """Report once when text does not render in the style's first-choice font.
+
+    That font is either not installed, or not the first choice while the figure is checked:
+    Matplotlib resolves the family ``sans-serif`` when it draws a text, so a figure that is
+    checked or saved after its style no longer applies renders in the font of other settings.
+    A text that names its font itself is left to ``font-family``.
+    """
     fonts = context.expected.font_list
     if not fonts or fonts[0].lower() in _GENERIC_FAMILIES or not context.scene.texts:
         return
     if not _installed(fonts[0]):
         yield "figure", f"{fonts[0]!r} is not installed, so text renders in a fallback font"
+        return
+    for item in context.scene.texts:
+        font = item.text.get_fontproperties()
+        if font.get_file() is not None or font.get_family() != ["sans-serif"]:
+            continue
+        family = _family(item.text)
+        if family.lower() != fonts[0].lower():
+            yield (
+                "figure",
+                f"text renders in {family!r} although {fonts[0]!r} is installed; check and save"
+                " the figure while the style is applied",
+            )
+            return
 
 
 def _check_script_glyph(context: _Context) -> Iterator[tuple[str, str]]:
@@ -839,12 +890,17 @@ def _axes_box_inches(ax: _AxesBase, fig: Figure, renderer: RendererBase | None) 
 
 
 def _check_round_inches(context: _Context) -> Iterator[tuple[str, str]]:
-    """Report a figure size, or an axes position or size, off the grid."""
+    """Report a figure size, or an axes position or size, off the grid.
+
+    A secondary axis takes its place from its parent, so it is not checked.
+    """
     width, height = context.fig.get_size_inches()
     if not (_on_grid(width) and _on_grid(height)):
         yield "figure", f"size {width:.4g} x {height:.4g} in is not a multiple of 0.05 in"
     renderer = _renderer(context.fig)
     for owner, ax in context.scene.axes:
+        if _is_secondary(ax):
+            continue
         box = _axes_box_inches(ax, context.fig, renderer)
         if not all(_on_grid(value) for value in (box.x0, box.y0, box.width, box.height)):
             yield (
@@ -910,13 +966,24 @@ def _is_quarter_turn(text: Text) -> bool:
     return min(remainder, 90.0 - remainder) < 1e-6
 
 
+def _needs_gap(item: _Text) -> bool:
+    """Return whether a text is an upright tick label of more than one character."""
+    return (
+        item.role.endswith("tick label")
+        and item.text.get_rotation() == 0
+        and not _ONE_CHARACTER.fullmatch(item.text.get_text())
+    )
+
+
 def _check_text_overlap(context: _Context) -> Iterator[tuple[str, str]]:
     """Report the texts whose drawn boxes overlap by more than a point in each direction.
 
     Only upright texts and texts turned by a multiple of 90 degrees are compared: the bounding
     box of a text at any other angle is larger than the text. An annotation counts by its text,
-    without its arrow. Each overlap is reported once, under the text that comes first, and the
-    tick labels of one axis that overlap each other are reported together.
+    without its arrow. Upright tick labels on one line need a gap of a point, because numbers
+    that touch read as one (``10001250``); labels of one character, such as the residues of a
+    sequence, are read one by one and do not. Each overlap is reported once, under the text that
+    comes first, and the tick labels of one axis that overlap each other are reported together.
     """
     items: list[_Text] = []
     extents: list[Sequence[float]] = []
@@ -933,7 +1000,11 @@ def _check_text_overlap(context: _Context) -> Iterator[tuple[str, str]]:
     x0, y0, x1, y1 = np.asarray(extents, dtype=float).T
     wide = np.minimum(x1[:, None], x1[None, :]) - np.maximum(x0[:, None], x0[None, :])
     tall = np.minimum(y1[:, None], y1[None, :]) - np.maximum(y0[:, None], y0[None, :])
-    pairs = np.argwhere(np.triu((wide > tolerance) & (tall > tolerance), k=1))
+    # Two labels are on one line if they share more than half of their height.
+    on_one_line = tall > 0.5 * np.minimum((y1 - y0)[:, None], (y1 - y0)[None, :])
+    gapped = np.array([_needs_gap(item) for item in items])
+    allowed = np.where(on_one_line & gapped[:, None] & gapped[None, :], -tolerance, tolerance)
+    pairs = np.argwhere(np.triu((wide > allowed) & (tall > tolerance), k=1))
 
     crowded: dict[tuple[str, str], dict[int, str]] = {}
     partners: dict[int, dict[tuple[str, str], list[str]]] = {}
@@ -946,13 +1017,14 @@ def _check_text_overlap(context: _Context) -> Iterator[tuple[str, str]]:
             others = partners.setdefault(first, {})
             others.setdefault((b.owner, b.role), []).append(b.text.get_text())
     for (owner, role), labels in crowded.items():
-        yield f"{owner} {role}s {_quote_all(list(labels.values()))}", "overlap each other"
+        yield f"{owner} {role}s {_quote_all(list(labels.values()))}", "overlap or touch each other"
     for first, others in partners.items():
         a = items[first]
         named = " and ".join(
             f"{owner} {role} {_quote_all(texts)}" for (owner, role), texts in others.items()
         )
-        yield f"{a.owner} {a.role} {_quote(a.text.get_text())}", f"overlaps {named}"
+        verb = "overlaps or touches" if _needs_gap(a) else "overlaps"
+        yield f"{a.owner} {a.role} {_quote(a.text.get_text())}", f"{verb} {named}"
 
 
 def _check_panel_letter(context: _Context) -> Iterator[tuple[str, str]]:
@@ -970,17 +1042,40 @@ def _check_panel_letter(context: _Context) -> Iterator[tuple[str, str]]:
     return _texts(context, problem)
 
 
+def _shown_marker_colors(line: Line2D) -> list[Any]:
+    """Return the colors that the markers of a line draw."""
+    marker = line.get_marker()
+    if str(marker) in _NO_LINE:  # A marker can also be a tuple, a path or an array of vertices.
+        return []
+    # A marker made of strokes, such as the cap of an error bar, has a face color but no face.
+    # The carets, the integers from CARETLEFT on, call themselves unfilled but draw their face.
+    caret = isinstance(marker, int) and marker >= CARETLEFT
+    colors = [line.get_markerfacecolor()] if caret or MarkerStyle(marker).is_filled() else []
+    if line.get_markeredgewidth() > 0:
+        colors.append(line.get_markeredgecolor())
+    return colors
+
+
+def _fills_face(patch: Patch) -> bool:
+    """Return whether a patch draws its face; an arrow does only if its style fills a head."""
+    if isinstance(patch, FancyArrowPatch):
+        # The styles drawn as lines ("-", "->", "|-|") say here which of their heads are filled;
+        # the others ("simple", "wedge") are filled shapes.
+        style = patch.get_arrowstyle()
+        if not (getattr(style, "fillbegin", True) or getattr(style, "fillend", True)):
+            return False
+    return patch.get_fill()
+
+
 def _shown_colors(mark: Artist) -> list[Any]:
     """Return the colors a line, patch or collection draws; none for a color-mapped one."""
     if isinstance(mark, Line2D):
         colors: list[Any] = []
         if mark.get_linestyle() not in _NO_LINE and mark.get_linewidth() > 0:
             colors.append(mark.get_color())
-        if mark.get_marker() not in _NO_LINE:
-            colors.extend((mark.get_markerfacecolor(), mark.get_markeredgecolor()))
-        return colors
+        return colors + _shown_marker_colors(mark)
     if isinstance(mark, Patch):
-        colors = [mark.get_facecolor()] if mark.get_fill() else []
+        colors = [mark.get_facecolor()] if _fills_face(mark) else []
         if mark.get_linewidth() > 0:
             colors.append(mark.get_edgecolor())
         return colors

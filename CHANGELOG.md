@@ -20,6 +20,14 @@ All notable changes to mplplots are recorded here. The format follows
   a runnable single-column example with simulated replicates, checks for both Arial faces and
   guidance for checking the saved figure at print size. The style guide clarifies axis limits,
   reference drawing order and uncertainty labels. The packaged styles are unchanged.
+- `check_figure` reports more, so a figure that passed `assert_figure` before may now fail it:
+  - `font-fallback` warns when text renders in another font although the style's first-choice font
+    is installed, as in a figure checked after its `mplplots.context` block.
+  - `text-overlap` warns about upright tick labels on one line with less than 1 pt between them,
+    which read as one number (`10001250`); labels of one character may touch.
+  - `default-color` covers the boxes and arrows of texts, annotations and annotation boxes.
+  - `script-glyph` covers the superscript and subscript letters U+1D2C to U+1D6A and U+2C7C.
+  - The text rules cover the label of a quiver key.
 - The percent axis of a `plot_distribution` panel drawn without a lower y limit starts at zero, as
   for `ax.hist`, instead of up to one major tick below it. An unset top limit can round to a
   different tick, even with `bottom=0`.
@@ -53,6 +61,13 @@ All notable changes to mplplots are recorded here. The format follows
 - `add_shared_ylabel` centers the label on its panels when they are in a subfigure.
 - Figures made with `add_axes_inches` or `grid_inches` can be pickled, and a deep copy of one keeps
   its axis lengths when it is resized.
+- `check_figure` no longer reports what a figure does not show: annotations, annotation boxes and
+  connection patches whose data point lies outside the axes; the unused face color of open arrows
+  and connectors and of stroke-only markers such as error bar caps; and the edge color of a marker
+  whose edge width is 0. `round-inches` no longer reports a secondary axis, which takes its place
+  from its parent.
+- `check_figure` no longer raises `TypeError` for a line whose marker is a list or array of
+  vertices.
 - The type annotation of `set_palette` accepts RGB and RGBA tuples, such as those of
   `seaborn.color_palette`, as the function already did at run time.
 - `docs/colors.md` says that `get_colors` needs `start=0, end=1` for all colors of a qualitative

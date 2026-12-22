@@ -32,6 +32,10 @@ the Personal style. Pass any of the three only with the reason in a comment. The
 drawn artists and handle polar and 3D axes, colorbars, twin axes, and log scales.
 `mplplots.RULES` maps each rule id to a one-line description.
 
+Matplotlib looks its fonts up when it draws, so check and save a figure made in a
+`with mpp.context():` block inside that block. After it, the text renders in the font of other
+settings, which `font-fallback` reports.
+
 ## Text sizes and weights
 
 The style's text sizes are the sizes it sets for each kind of text: `font.size`,
@@ -50,7 +54,7 @@ GraphPadPrism style bold text at 11, 12, or 14 pt.
 | `font-size` | error | Text whose size is neither one of the style's text sizes nor in `allow_font_sizes` |
 | `font-weight` | error | Text whose weight is neither one of the style's weights nor in `allow_font_weights` |
 | `font-family` | error | Text that resolves to a font outside the style's `font.sans-serif` list |
-| `font-fallback` | warning | The style's first-choice font is not installed, so text renders in a fallback (once per figure) |
+| `font-fallback` | warning | Text that renders in a fallback, because the style's first-choice font is not installed or the style is not applied when the figure is checked (once per figure) |
 | `script-glyph` | error | Text with a precomposed superscript or subscript character, such as U+00B2; write `$^2$` |
 | `unicode-minus` | warning | Text with the Unicode minus sign (U+2212) when the style uses the ASCII hyphen-minus |
 | `spine-width` | error | A visible spine whose width differs from the style's `axes.linewidth`, or a colorbar outline whose width differs from the minor tick width |
@@ -58,11 +62,11 @@ GraphPadPrism style bold text at 11, 12, or 14 pt.
 | `legend-frame` | error | A legend with a frame when the style has none |
 | `axis-ends` | warning | An axis of numbers, other than a colorbar's, that starts or ends between major ticks; an axis whose tick labels are names is not checked |
 | `layout-engine` | error | A figure with a layout engine (tight or constrained) |
-| `round-inches` | warning | A figure size, or an axes position or size, off the 0.05 in grid |
+| `round-inches` | warning | A figure size, or an axes position or size, off the 0.05 in grid; a secondary axis takes its place from its parent and is not checked |
 | `off-canvas` | error | Text or a legend that extends beyond the canvas, which an uncropped file cuts off |
-| `text-overlap` | warning | Texts whose drawn boxes overlap each other; a text at an angle other than a multiple of 90 degrees is not compared |
+| `text-overlap` | warning | Texts whose drawn boxes overlap each other, and upright tick labels on one line less than 1 pt apart (labels of one character may touch); a text at an angle other than a multiple of 90 degrees is not compared |
 | `panel-letter` | warning | Text other than a tick label that is a single letter, such as `a`, `B`, or `(c)` |
-| `default-color` | warning | A line, patch, or collection in one of Matplotlib's ten default-cycle colors |
+| `default-color` | warning | A line, patch, collection, text box, or annotation arrow in one of Matplotlib's ten default-cycle colors |
 
 The other rules of the style guide are judgment, such as what a color means or whether a legend
 covers data. Check those by looking at the saved PNG at print size.

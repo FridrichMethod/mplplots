@@ -371,7 +371,7 @@ figure emphasizes on purpose) only with the reason in a comment.
 | `font-size` | error | T1 |
 | `font-weight` | error | T1 |
 | `font-family` | error | T1 |
-| `font-fallback` | warning | T1 (Arial is not installed; reported once per figure) |
+| `font-fallback` | warning | T1 (Arial is not installed, or the style is no longer applied and text renders in another font; reported once per figure) |
 | `script-glyph` | error | T5 |
 | `unicode-minus` | warning | T6 |
 | `spine-width` | error | L1, L10 (a color bar outline) |
@@ -381,7 +381,7 @@ figure emphasizes on purpose) only with the reason in a comment.
 | `layout-engine` | error | S2 |
 | `round-inches` | warning | S2, S3 (an exact derived size is a stated exception) |
 | `off-canvas` | error | S5, X1 (an uncropped file cuts off what lies outside) |
-| `text-overlap` | warning | S8 (texts at an angle other than a quarter turn are not compared) |
+| `text-overlap` | warning | S8 (upright tick labels on one line need a gap of 1 pt; texts at an angle other than a quarter turn are not compared) |
 | `panel-letter` | warning | S6 |
 | `default-color` | warning | C1 |
 

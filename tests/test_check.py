@@ -4,16 +4,20 @@ import subprocess
 import sys
 import warnings
 from collections.abc import Callable
+from itertools import pairwise
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pytest
+from matplotlib import font_manager
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from matplotlib.legend import Legend
 from matplotlib.lines import Line2D
-from matplotlib.offsetbox import AnchoredText
+from matplotlib.markers import CARETDOWNBASE
+from matplotlib.offsetbox import AnchoredText, AnnotationBbox, TextArea
+from matplotlib.patches import ConnectionPatch, FancyArrowPatch
 from matplotlib.text import Annotation, Text
 from matplotlib.ticker import MultipleLocator
 
@@ -60,6 +64,10 @@ def rules(issues: list[Issue]) -> set[str]:
 
 def found(fig: Figure, rule: str, *, style: str = mplplots.DEFAULT_STYLE) -> list[Issue]:
     return [issue for issue in check_figure(fig, style=style) if issue.rule == rule]
+
+
+def subjects(fig: Figure, rule: str) -> set[str]:
+    return {issue.message.split(": ", 1)[0] for issue in found(fig, rule)}
 
 
 def test_rules_table() -> None:
@@ -114,6 +122,18 @@ def test_math_exponents_and_tick_letters_pass(clean: tuple[Figure, Axes]) -> Non
     ax.set_ylabel("Area (\u00c5$^2$)")
     ax.bar(["A", "B", "C"], [1, 2, 3], color="#4f9d58")
     assert not rules(check_figure(fig)) & {"script-glyph", "panel-letter"}
+
+
+@pytest.mark.filterwarnings("ignore:Glyph .* missing from:UserWarning")
+@pytest.mark.parametrize(
+    "glyph",
+    ["\u00b2", "\u00b3", "\u00b9", "\u207b", "\u2082", "\u1d40", "\u1d62", "\u2c7c"],
+)
+def test_each_script_glyph_is_reported(clean: tuple[Figure, Axes], glyph: str) -> None:
+    fig, ax = clean
+    ax.set_xlabel(f"K{glyph} (nM)")
+    (issue,) = found(fig, "script-glyph")
+    assert f"(U+{ord(glyph):04X})" in issue.message
 
 
 def test_allow_font_sizes(clean: tuple[Figure, Axes]) -> None:
@@ -318,6 +338,30 @@ def test_font_fallback_is_one_warning(
     assert "font-family" not in rules(issues)
 
 
+def test_a_figure_checked_after_its_style_is_a_font_fallback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The style lists fonts that Matplotlib bundles, so the test does not depend on the machine.
+    style = tmp_path / "Mono.mplstyle"
+    style.write_text("font.sans-serif: DejaVu Sans Mono, DejaVu Sans\n")
+    monkeypatch.setattr(check, "style_path", lambda _name: style)
+    with plt.style.context(style):
+        fig = plt.figure(figsize=(3.0, 2.0))
+        # These two keep the font they ask for.
+        fig.text(0.1, 0.8, "named", family="DejaVu Sans")
+        fig.text(0.5, 0.8, "file", font=Path(font_manager.findfont("DejaVu Sans")))
+        fig.text(0.1, 0.5, "first")
+        fig.text(0.1, 0.2, "second")
+        assert not found(fig, "font-fallback")
+    # Matplotlib looks the font up when it draws, by now in its own list.
+    (issue,) = found(fig, "font-fallback")
+    assert issue.message == (
+        "figure: text renders in 'DejaVu Sans' although 'DejaVu Sans Mono' is installed; check and"
+        " save the figure while the style is applied"
+    )
+    assert issue.severity == "warning"
+
+
 def polar() -> Figure:
     fig = plt.figure()
     fig.add_subplot(projection="polar").plot([0, 1], [0, 1])
@@ -374,24 +418,24 @@ def test_assert_figure_warns_or_raises_on_warnings(clean: tuple[Figure, Axes]) -
 
 
 def test_assert_figure_warns_once_per_warning_and_raises_only_for_errors(
-    clean: tuple[Figure, Axes], monkeypatch: pytest.MonkeyPatch
+    clean: tuple[Figure, Axes],
 ) -> None:
-    monkeypatch.setattr(check, "_installed", lambda _family: True)
     fig, ax = clean
     ax.plot([0, 1], [1, 0])
     ax.plot([0, 1], [0.5, 0.5])
+    # Whether font-fallback warns depends on the fonts of the machine.
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        assert_figure(fig)
+        assert_figure(fig, ignore={"font-fallback"})
     messages = [str(w.message) for w in caught if issubclass(w.category, StyleWarning)]
     assert len(messages) == 2
     assert all(message.startswith("default-color: ") for message in messages)
     ax.set_title("Title", fontsize=10)
     with pytest.raises(StyleError) as raised:
-        assert_figure(fig)
+        assert_figure(fig, ignore={"font-fallback"})
     assert [line.split(": ", 1)[0] for line in str(raised.value).splitlines()] == ["font-size"]
     with pytest.raises(StyleError) as raised:
-        assert_figure(fig, warnings_as_errors=True)
+        assert_figure(fig, ignore={"font-fallback"}, warnings_as_errors=True)
     assert [line.split(": ", 1)[0] for line in str(raised.value).splitlines()] == [
         "font-size",
         "default-color",
@@ -500,6 +544,50 @@ def test_titles_and_anchored_text_can_be_panel_letters(clean: tuple[Figure, Axes
     assert any(message.startswith("axes 0 text 'C': ") for message in messages)
 
 
+def test_the_texts_of_every_kind_of_axes_are_checked(clean: tuple[Figure, Axes]) -> None:
+    fig, ax = clean
+    ax.set_title("Right", loc="right", fontsize=10)
+    ax.set_ylim(0.0, 1e6)
+    ax.ticklabel_format(axis="y", style="sci", scilimits=(0, 0))
+    ax.yaxis.offsetText.set_fontsize(6)
+    table = ax.table(cellText=[["1.5"]], loc="center")
+    table.auto_set_font_size(False)
+    table.set_fontsize(10)
+    fig.legend(ax.lines, ["Key"], fontsize=10)
+    twin = ax.twinx()
+    inset = ax.inset_axes((0.1, 0.5, 0.3, 0.3))
+    cax = fig.add_axes((0.9, 0.2, 0.05, 0.7))
+    fig.colorbar(ax.scatter([0, 1], [0, 1], c=[0.0, 1.0]), cax=cax)
+    for axes in (twin, inset, cax):
+        axes.set_yticks([0.0, 1.0], ["low", "high"])
+        axes.tick_params(axis="y", labelsize=6)
+    assert subjects(fig, "font-size") == {
+        "axes 0 title 'Right'",
+        "axes 0 y offset text '1e6'",
+        "axes 0 table text '1.5'",
+        "figure legend label 'Key'",
+        "axes 1 y tick labels 'low', 'high'",
+        "axes 0 child 0 y tick labels 'low', 'high'",
+        "axes 2 (color bar) y tick labels 'low', 'high'",
+    }
+
+
+def test_the_texts_of_a_3d_axes_are_checked_but_not_measured() -> None:
+    mplplots.use()
+    fig = plt.figure(figsize=(3.0, 3.0))
+    ax = fig.add_subplot(projection="3d")
+    ax.set(xlim=(0, 100), xticks=[0, 100])
+    ax.set_zlabel("Height", fontsize=10)
+    ax.tick_params(axis="x", labelsize=6)
+    ax.text(50.0, 0.5, 0.5, "far", fontsize=10)  # Projected only during a draw.
+    assert subjects(fig, "font-size") == {
+        "axes 0 z label 'Height'",
+        "axes 0 x tick labels '0', '100'",
+        "axes 0 text 'far'",
+    }
+    assert "axes 0 text 'far'" not in subjects(fig, "off-canvas")
+
+
 def test_tick_labels_outside_the_view_are_not_inspected() -> None:
     mplplots.use()
     fig = plt.figure(figsize=(3.0, 2.0))
@@ -535,6 +623,19 @@ def test_off_canvas_tolerates_half_a_pixel(
     fig.draw_without_rendering()
     assert text.get_window_extent().x0 == pytest.approx(-overhang, abs=1e-6)
     assert bool(found(fig, "off-canvas")) is reported
+
+
+@pytest.mark.parametrize(
+    ("x", "y", "edge"),
+    [(0.0, 0.5, "left"), (1.0, 0.5, "right"), (0.5, 0.0, "bottom"), (0.5, 1.0, "top")],
+)
+def test_off_canvas_names_the_edge_that_a_text_crosses(
+    clean: tuple[Figure, Axes], x: float, y: float, edge: str
+) -> None:
+    fig, _ = clean
+    fig.text(x, y, "Edge", ha="center", va="center")
+    (issue,) = found(fig, "off-canvas")
+    assert f"extends beyond the {edge} edge of the canvas" in issue.message
 
 
 def test_a_legend_off_the_canvas_is_reported(clean: tuple[Figure, Axes]) -> None:
@@ -614,6 +715,8 @@ def test_artists_in_hidden_containers_are_ignored(clean: tuple[Figure, Axes]) ->
     ax.text(0.5, 0.5, "", fontsize=20)
     ax.text(0.5, 0.5, "   ", fontsize=20)
     ax.text(0.5, 0.5, "Hidden", fontsize=20, visible=False)
+    box = AnchoredText("Hidden", loc="center", prop={"fontsize": 20})
+    ax.add_artist(box).set_visible(False)
     ax.plot([0, 1], [1, 0], visible=False)
     sub = fig.subfigures(1, 1, squeeze=False)[0, 0]
     sub.text(0.5, 0.5, "Hidden", fontsize=20)
@@ -623,6 +726,27 @@ def test_artists_in_hidden_containers_are_ignored(clean: tuple[Figure, Axes]) ->
     assert not rules(check_figure(fig)) & hidden
 
 
+def test_annotations_of_points_outside_the_view_are_ignored(clean: tuple[Figure, Axes]) -> None:
+    # Matplotlib draws no annotation or connector whose data point lies outside the axes.
+    fig, ax = clean
+    ax.set(xlim=(0.0, 1.0), ylim=(0.0, 1.0))
+    for name, x in (("A12V", 5.0), ("G45D", 7.0)):
+        ax.annotate(name, (x, 0.5), xytext=(3, 3), textcoords="offset points", fontsize=12)
+    ax.add_artist(AnnotationBbox(TextArea("late point"), (1.9, 0.5), frameon=False))
+    ax.add_artist(ConnectionPatch((0.5, 0.5), (5.0, 0.5), "data", color="C0"))
+    assert rules(check_figure(fig)) <= {"font-fallback"}
+    ax.annotate("K70R", (5.0, 0.5), xytext=(0.4, 0.4), fontsize=12, annotation_clip=False)
+    assert subjects(fig, "font-size") == {"axes 0 annotation 'K70R'"}
+
+
+def test_the_label_of_a_quiver_key_is_checked(clean: tuple[Figure, Axes]) -> None:
+    fig, ax = clean
+    arrows = ax.quiver([0.2, 0.5], [0.2, 0.5], [1, 1], [0, 1])
+    ax.quiverkey(arrows, 0.95, 0.3, 1, "$1$ nm ns$^{-1}$", labelpos="E")
+    (issue,) = found(fig, "off-canvas")
+    assert issue.message.startswith("axes 0 text '$1$ nm ns$^{-1}$': extends beyond the right edge")
+
+
 def test_spines_that_are_not_drawn_are_ignored(clean: tuple[Figure, Axes]) -> None:
     fig, ax = clean
     ax.spines["top"].set_linewidth(2.0)  # hidden by the style
@@ -630,6 +754,12 @@ def test_spines_that_are_not_drawn_are_ignored(clean: tuple[Figure, Axes]) -> No
     ax.spines["left"].set_linewidth(2.0)
     ax.set_frame_on(False)
     assert not found(fig, "spine-width")
+
+
+def test_the_top_and_right_spines_are_open(clean: tuple[Figure, Axes]) -> None:
+    fig, ax = clean
+    ax.spines[["top", "right"]].set_visible(True)
+    assert subjects(fig, "open-spines") == {"axes 0 top spine", "axes 0 right spine"}
 
 
 def test_the_right_spine_of_a_twin_axis_is_not_open(clean: tuple[Figure, Axes]) -> None:
@@ -643,18 +773,108 @@ def test_the_right_spine_of_a_twin_axis_is_not_open(clean: tuple[Figure, Axes]) 
 def test_marks_that_show_no_default_color_pass(clean: tuple[Figure, Axes]) -> None:
     fig, ax = clean
     ax.plot([0, 1], [1, 0], "o")  # The style's markers are black; the C0 line is not drawn.
-    ax.scatter([0, 1], [0, 1], c=[0.0, 1.0])  # Color-mapped.
+    ax.scatter([0, 1], [0, 1], c=[0.0, 1.0], cmap="tab10")  # Color-mapped.
     ax.plot([0, 1], [0.2, 0.2], color="C0", visible=False)
     assert not found(fig, "default-color")
 
 
-def test_default_colors_in_bars_and_bands_are_reported(clean: tuple[Figure, Axes]) -> None:
+def test_marker_parts_that_are_not_drawn_have_no_color() -> None:
+    # GraphPadPrism leaves the marker colors to Matplotlib, whose default is the cycle's blue.
+    mplplots.use("GraphPadPrism")
+    fig = plt.figure(figsize=(3.0, 3.0))
+    ax = mplplots.add_axes_inches(fig, 0.8, 0.6, 2.0, 2.0)
+    ax.bar([0, 1], [2, 3], yerr=[0.2, 0.3], color="#c7e9c0", edgecolor="black")
+    ax.errorbar([0, 1], [1, 1], yerr=0.2, fmt="none", ecolor="black")
+    ax.plot([0, 1], [4, 4], "o", markerfacecolor="#4f9d58", markeredgewidth=0)
+    assert not found(fig, "default-color", style="GraphPadPrism")
+    ax.plot([0, 1], [5, 5], "x", color="C0", label="crosses")  # Drawn in its edge color.
+    (issue,) = found(fig, "default-color", style="GraphPadPrism")
+    assert issue.message.startswith("axes 0 Line2D 'crosses': ")
+
+
+def test_a_marker_given_by_its_vertices_is_checked(clean: tuple[Figure, Axes]) -> None:
+    fig, ax = clean
+    triangle = [(-1, -1), (1, -1), (0, 1)]
+    ax.plot([0, 1], [1, 0], marker=triangle, color="#4f9d58")
+    ax.plot([0, 1], [1, 0], marker=np.array(triangle), color="#4f9d58", markerfacecolor="C1")
+    (issue,) = found(fig, "default-color")
+    assert "#ff7f0e" in issue.message
+
+
+def test_default_colors_in_bars_bands_markers_and_edges_are_reported(
+    clean: tuple[Figure, Axes],
+) -> None:
     fig, ax = clean
     ax.bar([0.5], [0.5], width=0.2)
     ax.fill_between([0, 1], [0, 0.1], [0.2, 0.3])
     messages = [issue.message for issue in found(fig, "default-color")]
     assert any("Rectangle" in message for message in messages)
     assert any("Collection" in message for message in messages)
+    ax.hist([0.2, 0.4, 0.4], histtype="step", color="C1", label="step")
+    ax.vlines([0.5], 0.0, 1.0, color="C2", label="lines")
+    ax.plot([0, 1], [1, 0], "o", markerfacecolor="C3", label="faces")
+    ax.plot([0, 1], [0, 1], "o", markeredgecolor="C4", label="rings")
+    # The arrowhead that errorbar draws for an upper limit.
+    ax.plot([0, 1], [0, 1], marker=CARETDOWNBASE, ls="none", markerfacecolor="C5", label="carets")
+    assert subjects(fig, "default-color") >= {
+        "axes 0 Polygon 'step'",
+        "axes 0 LineCollection 'lines'",
+        "axes 0 Line2D 'faces'",
+        "axes 0 Line2D 'rings'",
+        "axes 0 Line2D 'carets'",
+    }
+
+
+def test_an_arrow_shows_its_face_only_if_its_style_has_a_filled_head(
+    clean: tuple[Figure, Axes],
+) -> None:
+    fig, ax = clean
+    ends = ((0.2, 0.8), (0.6, 0.6))
+    ax.add_patch(FancyArrowPatch(*ends, arrowstyle="->", mutation_scale=8))
+    ax.add_patch(FancyArrowPatch(*ends, arrowstyle="|-|", mutation_scale=8))
+    fig.add_artist(ConnectionPatch((0.2, 0.2), (0.4, 0.2), "data", axesA=ax, axesB=ax))
+    assert not found(fig, "default-color")
+    ax.add_patch(FancyArrowPatch(*ends, arrowstyle="-|>", mutation_scale=8, label="filled"))
+    ax.add_patch(FancyArrowPatch(*ends, arrowstyle="simple", mutation_scale=8, label="simple"))
+    assert subjects(fig, "default-color") == {
+        "axes 0 FancyArrowPatch 'filled'",
+        "axes 0 FancyArrowPatch 'simple'",
+    }
+
+
+def test_default_colors_in_text_boxes_and_annotation_arrows_are_reported(
+    clean: tuple[Figure, Axes],
+) -> None:
+    fig, ax = clean
+    ax.text(0.1, 0.8, "white", bbox={"facecolor": "white"})
+    ax.annotate("open", (0.8, 0.3), (0.2, 0.4), arrowprops={"arrowstyle": "->"})
+    assert not found(fig, "default-color")
+    ax.text(0.1, 0.6, "box", bbox={"boxstyle": "round"})
+    fig.text(0.4, 0.92, "figure box", bbox={"boxstyle": "round"})
+    ax.annotate("", (0.8, 0.3), (0.2, 0.2), arrowprops={"arrowstyle": "-|>"})  # A bare arrow.
+    assert subjects(fig, "default-color") == {
+        "axes 0 FancyBboxPatch",
+        "figure FancyBboxPatch",
+        "axes 0 FancyArrowPatch",
+    }
+
+
+def test_default_colors_of_an_annotation_box_are_reported(clean: tuple[Figure, Axes]) -> None:
+    fig, ax = clean
+    arrow = {"arrowstyle": "->"}
+    ax.add_artist(AnnotationBbox(TextArea("plain"), (0.8, 0.3), (0.2, 0.2), arrowprops=arrow))
+    assert not found(fig, "default-color")
+    arrow = {"arrowstyle": "-|>"}
+    ax.add_artist(
+        AnnotationBbox(
+            TextArea("blue"),
+            (0.8, 0.8),
+            (0.2, 0.7),
+            arrowprops=arrow,
+            bboxprops={"facecolor": "C1"},
+        )
+    )
+    assert subjects(fig, "default-color") == {"axes 0 FancyBboxPatch", "axes 0 FancyArrowPatch"}
 
 
 def test_unicode_minus_follows_the_style(clean: tuple[Figure, Axes]) -> None:
@@ -687,6 +907,27 @@ def test_axes_in_subfigures_are_measured_in_inches() -> None:
     for sub in (left, right):
         # 0.5 in from the left and 0.4 in from the bottom of a 2 x 2 in subfigure, 1.4 x 1.4 in.
         sub.add_axes((0.25, 0.2, 0.7, 0.7)).plot([0, 1], [0, 1], color="#4f9d58")
+    assert not found(fig, "round-inches")
+    right.add_axes((0.2625, 0.2, 0.7, 0.7))  # 0.525 in into the subfigure
+    (issue,) = found(fig, "round-inches")
+    assert "position (2.525, 0.4) in and size 1.4 x 1.4 in" in issue.message
+
+
+def test_round_inches_checks_every_length() -> None:
+    mplplots.use()
+    fig = plt.figure(figsize=(3.0, 2.03))
+    for box in ((0.63, 0.4, 2.2, 1.4), (0.6, 0.43, 2.2, 1.4), (0.6, 0.4, 2.23, 1.4)):
+        mplplots.add_axes_inches(fig, *box)
+    mplplots.add_axes_inches(fig, 0.6, 0.4, 2.2, 1.43)
+    assert subjects(fig, "round-inches") == {"figure", "axes 0", "axes 1", "axes 2", "axes 3"}
+
+
+def test_a_secondary_axis_of_a_fixed_aspect_panel_is_not_measured() -> None:
+    # A secondary axis sits on the drawn edge of its parent, here the shrunk box of the image.
+    mplplots.use()
+    fig, (ax,) = mplplots.grid_inches(width=2.0, height=1.5, top=0.5)
+    ax.imshow(np.zeros((3, 7)))
+    ax.secondary_xaxis("top")
     assert not found(fig, "round-inches")
 
 
@@ -812,7 +1053,100 @@ def test_crowded_tick_labels_are_reported_per_axis(clean: tuple[Figure, Axes]) -
     ax.set_xticks(np.linspace(0.0, 1.0, 41))
     (issue,) = found(fig, "text-overlap")
     assert issue.message.startswith("axes 0 x tick labels '0.000', '0.025', ")
-    assert issue.message.endswith(": overlap each other")
+    assert issue.message.endswith(": overlap or touch each other")
+
+
+@pytest.mark.parametrize(("gap", "reported"), [(0.7, True), (1.3, False)])
+def test_numbers_side_by_side_need_a_gap(
+    clean: tuple[Figure, Axes], gap: float, reported: bool
+) -> None:
+    # Tick labels that touch, such as "1000" and "1250", read as one number.
+    fig, ax = clean
+    ax.set_xticks([0.0, 1.0], ["1000", "1250"])
+    fig.draw_without_rendering()
+    first, second = (label.get_window_extent() for label in ax.get_xticklabels())
+    # Bring the labels, centered on the ticks at 0 and 1, to `gap` points from each other.
+    apart = (first.width + second.width) / 2.0 * 72.0 / fig.dpi + gap
+    ax.set_xlim(0.0, 158.4 / apart)  # The axes are 158.4 pt wide.
+    assert subjects(fig, "text-overlap") == (
+        {"axes 0 x tick labels '1000', '1250'"} if reported else set()
+    )
+
+
+def test_one_character_tick_labels_may_touch() -> None:
+    # The residues of a sequence along a heat map are read one by one.
+    mplplots.use()
+    fig = plt.figure(figsize=(3.0, 2.0))
+    ax = mplplots.add_axes_inches(fig, 0.6, 0.4, 1.8, 1.4)
+    ax.set_xlim(-0.5, 19.5)
+    ax.set_xticks(range(20), list("ACDEFGHIKLMNPQRSTVWY"))
+    fig.draw_without_rendering()
+    boxes = [label.get_window_extent() for label in ax.get_xticklabels()]
+    assert min(right.x0 - left.x1 for left, right in pairwise(boxes)) < fig.dpi / 72.0
+    assert not found(fig, "text-overlap")
+
+
+def test_one_symbol_in_math_text_is_one_character(clean: tuple[Figure, Axes]) -> None:
+    fig, ax = clean
+    ax.set_xticks([0.0, 1.0], [r"$\alpha$", "$x$"])
+    fig.draw_without_rendering()
+    first, second = (label.get_window_extent() for label in ax.get_xticklabels())
+    # The axes are 158.4 pt wide; the labels touch.
+    ax.set_xlim(0.0, 158.4 / ((first.width + second.width) / 2.0 * 72.0 / fig.dpi))
+    assert not found(fig, "text-overlap")
+
+
+def test_numbers_side_by_side_on_two_axes_need_a_gap() -> None:
+    mplplots.use()
+    fig = plt.figure(figsize=(3.5, 2.0))
+    label = fig.text(0.0, 0.5, "1000")
+    width = label.get_window_extent().width * 72.0 / fig.dpi
+    label.remove()
+    for left in (0.4, 1.6 + (width + 0.5) / 72.0):  # The labels are 0.5 pt from each other.
+        ax = mplplots.add_axes_inches(fig, left, 0.4, 1.2, 1.4)
+        ax.set_xticks([0.0, 1.0], ["2000", "1000"])
+        ax.set_xlim(0.0, 1.0)
+    (issue,) = found(fig, "text-overlap")
+    expected = "axes 0 x tick label '1000': overlaps or touches axes 1 x tick label '2000'"
+    assert issue.message == expected
+
+
+@pytest.mark.parametrize("case", ["texts", "stacked", "turned", "staggered"])
+def test_only_numbers_side_by_side_need_a_gap(clean: tuple[Figure, Axes], case: str) -> None:
+    fig, ax = clean
+    gap = 0.5 * fig.dpi / 72.0  # Between the boxes of "1000" and "1250", in pixels.
+    if case == "texts":
+        first = fig.text(0.3, 0.92, "1000").get_window_extent()
+        fig.text((first.x1 + gap) / fig.bbox.width, 0.92, "1250")
+    elif case == "stacked":
+        ax.set_yticks([0.0, 1.0], ["1000", "1250"])
+        fig.draw_without_rendering()
+        height = ax.get_yticklabels()[0].get_window_extent().height
+        ax.set_ylim(0.0, ax.bbox.height / (height + gap))
+    elif case == "staggered":  # As along the tilted axes of a 3D plot.
+        ax.set_xticks([0.0, 1.0], ["1000", "1250"])
+        fig.draw_without_rendering()
+        label, lower = ax.get_xticklabels()
+        box = label.get_window_extent()
+        ax.set_xlim(0.0, ax.bbox.width / (box.width + gap))
+        lower.set_y(-0.7 * box.height / ax.bbox.height)
+        fig.draw_without_rendering()
+        assert lower.get_window_extent().y1 < box.y1 - 0.6 * box.height
+    else:
+        ax.set_xticks([0.0, 1.0], ["1000", "1250"], rotation=90)
+        fig.draw_without_rendering()
+        width = ax.get_xticklabels()[0].get_window_extent().width
+        ax.set_xlim(0.0, ax.bbox.width / (width + gap))
+    assert not found(fig, "text-overlap")
+
+
+def test_a_y_label_over_its_tick_labels_is_reported(clean: tuple[Figure, Axes]) -> None:
+    fig, ax = clean
+    ax.set_ylim(0.0, 1.0)
+    ax.yaxis.labelpad = 0  # The label touches the widest tick labels.
+    assert not found(fig, "text-overlap")
+    ax.yaxis.labelpad = -10
+    assert "axes 0 y label 'Signal'" in subjects(fig, "text-overlap")
 
 
 def test_a_legend_entry_over_a_text_is_reported(clean: tuple[Figure, Axes]) -> None:
@@ -980,7 +1314,7 @@ def test_inverted_and_log_axes_end_on_major_ticks_too(clean: tuple[Figure, Axes]
     ax.set_yscale("log")
     ax.set_ylim(1.0, 100.0)
     assert not found(fig, "axis-ends")
-    ax.set_ylim(2.0, 100.0)
+    ax.set_ylim(2.0, 1e6)
     (issue,) = found(fig, "axis-ends")
     assert issue.message.startswith("axes 0 y axis: limit 2 is not at a major tick")
 
