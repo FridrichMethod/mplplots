@@ -20,6 +20,9 @@ All notable changes to mplplots are recorded here. The format follows
   a runnable single-column example with simulated replicates, checks for both Arial faces and
   guidance for checking the saved figure at print size. The style guide clarifies axis limits,
   reference drawing order and uncertainty labels. The packaged styles are unchanged.
+- The percent axis of a `plot_distribution` panel drawn without a lower y limit starts at zero, as
+  for `ax.hist`, instead of up to one major tick below it. An unset top limit can round to a
+  different tick, even with `bottom=0`.
 
 ### Fixed
 
@@ -38,6 +41,9 @@ All notable changes to mplplots are recorded here. The format follows
   narrower than before.
 - `auto_ticks` leaves the angle axis of a polar plot at its full circle with its ticks in degrees,
   and sets round ticks on the radius only.
+- `plot_mean_sem` draws dates and string categories in `x` as `ax.plot` does. NumPy and pandas
+  dates used to become raw counts since 1970 on a plain number axis, and lists of dates raised an
+  error. A list of numeric strings (`["1", "2"]`) is now drawn as categories, no longer as numbers.
 - `legend_inches` keeps the legend at its place beside the axes in cropped files
   (`save_figure(crop=True)`, `bbox_inches="tight"`). It was shifted right and up by the cropped
   margins, and could be cut off or missing from the file. Uncropped files are unchanged.
@@ -47,6 +53,11 @@ All notable changes to mplplots are recorded here. The format follows
 - `add_shared_ylabel` centers the label on its panels when they are in a subfigure.
 - Figures made with `add_axes_inches` or `grid_inches` can be pickled, and a deep copy of one keeps
   its axis lengths when it is resized.
+- The type annotation of `set_palette` accepts RGB and RGBA tuples, such as those of
+  `seaborn.color_palette`, as the function already did at run time.
+- `docs/colors.md` says that `get_colors` needs `start=0, end=1` for all colors of a qualitative
+  colormap, and that seaborn needs a palette as a list for a numeric `hue` and for the `cmap` of a
+  heatmap.
 
 ## [0.6.0] - 2026-12-04
 

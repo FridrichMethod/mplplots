@@ -8,7 +8,9 @@ darker shades, contrast checks, and alpha and line constants.
 
 `mplplots.palettes` provides 25 hand-picked palettes of 11 colors each, and six single-hue families
 sampled from Matplotlib colormaps. Every palette is a plain tuple of hex strings. You can index or
-slice it and pass it anywhere Matplotlib or seaborn accepts colors.
+slice it and pass it anywhere Matplotlib or seaborn accepts colors, except that seaborn needs a
+list, `list(BLUES[2:5])`, for `palette` with a numeric `hue` and for the `cmap` of `heatmap` and
+`clustermap`.
 
 | Group | Palettes |
 | --- | --- |
@@ -85,7 +87,9 @@ colors = cycle(OCEAN)
 
 `get_colors(name, n, start=0.2, end=0.8)` returns `n` evenly spaced hex colors from any registered
 Matplotlib colormap. The default range skips the extreme ends of the colormap, and `n=1` returns
-the color at the midpoint.
+the color at the midpoint. A qualitative colormap (`Set2`, `tab10`) has only a few colors, so the
+default range repeats some as `n` nears that number. Pass `start=0` and `end=1` for up to that many
+distinct colors.
 
 ```python
 from mplplots.palettes import get_colors
@@ -94,6 +98,7 @@ get_colors("viridis", 5)  # 5 colors between 0.2 and 0.8 of viridis
 get_colors("coolwarm", 6, start=0.15, end=0.85)  # a wider range
 get_colors("Blues_r", 3)  # reversed colormaps work too
 get_colors("viridis", 5, start=0.8, end=0.2)  # or sample in reverse order
+get_colors("Set2", 8, start=0, end=1)  # all 8 colors of a qualitative colormap
 ```
 
 `n` must be at least 1, and `start` and `end` must be between 0 and 1. Otherwise, and for an
@@ -106,8 +111,8 @@ unknown colormap name, `get_colors` raises `ValueError`.
 `mplplots.colors` holds the color rules of the Personal style. A project keeps its colors in one
 palette module that maps each role (a condition, a sample, a reference) to a `ColorPair`. The
 edge carries the role's identity: lines, marker edges, bar borders. The fill is its pale partner,
-drawn under alpha: bands, bar faces, scatter faces. A figure colored only by color maps takes no
-color from the palette and needs none (style guide rule C1).
+drawn under alpha in bands, distribution fills and scatter faces and opaque in bar faces. A figure
+colored only by color maps takes no color from the palette and needs none (style guide rule C1).
 
 ```python
 import mplplots as mpp
@@ -140,8 +145,8 @@ mpp.contrast_ratio("#4f9d58", alpha=mpp.LINE_ALPHA)  # 3.11: WCAG contrast on wh
 
 | Constant | Value | Use |
 | --- | --- | --- |
-| `SCATTER_ALPHA` | `0.6` | Scatter dots, histogram and density fills |
-| `BAND_ALPHA` | `0.5` | Mean +/- SEM bands and confidence bands |
+| `SCATTER_ALPHA` | `0.6` | Scatter dots |
+| `BAND_ALPHA` | `0.5` | Mean +/- SEM bands, confidence bands and the fill of `plot_distribution` |
 | `LINE_ALPHA` | `0.95` | Curves |
 | `REFERENCE_LINE` | `{"color": "0.55", "linestyle": "--", "linewidth": 0.8}` | Reference and threshold lines: `ax.axhline(1.0, **mpp.REFERENCE_LINE)` |
 | `SECONDARY_LINESTYLE` | `(0, (4, 2))` | The dash pattern of a second variable within one hue |

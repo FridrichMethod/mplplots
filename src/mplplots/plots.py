@@ -10,6 +10,8 @@
 """
 
 import math
+from collections.abc import Sequence
+from datetime import date
 
 import matplotlib as mpl
 import matplotlib.colors as mcolors
@@ -70,7 +72,7 @@ def significance_stars(p: float) -> str:
 
 def plot_mean_sem(
     ax: Axes,
-    x: ArrayLike,
+    x: ArrayLike | Sequence[date],
     mean: ArrayLike,
     sem: ArrayLike,
     *,
@@ -88,11 +90,13 @@ def plot_mean_sem(
     The band is borderless, in the fill color, at ``zorder``; the curve is in the edge color,
     which carries the series' identity, at ``zorder + 1``. A second variable within one hue
     takes another line style, such as ``SECONDARY_LINESTYLE``, rather than another color.
-    Points masked in any input are left out of the band and the curve.
+    A point masked or NaN in ``x`` or ``mean`` is left out of the band and the curve. One masked
+    or NaN in ``sem`` only, such as a point with a single replicate, is left out of the band but
+    stays on the curve.
 
     Args:
         ax: The axes to draw on.
-        x: The x values.
+        x: The x values: numbers, or dates or categories as in ``ax.plot``.
         mean: The mean at each x value.
         sem: The standard error of the mean at each x value.
         fill: The band color.
@@ -107,7 +111,8 @@ def plot_mean_sem(
     Returns:
         The mean curve.
     """
-    x_values = _as_float(x)
+    ax.xaxis.update_units(x)  # dates and categories become axis units, as in ax.plot
+    x_values = _as_float(ax.convert_xunits(x))
     mean_values = _as_float(mean)
     sem_values = _as_float(sem)
     ax.fill_between(
@@ -152,8 +157,9 @@ def plot_distribution(
     smoothing, so peak heights stay those of the histogram. Peak heights depend on the bin
     width, so the caption names the bin width and the denominator.
 
-    The fill reaches down to zero and carries ``alpha`` on its face only; the curve stays
-    opaque and is drawn just above its fill. Masked counts and edges leave a gap.
+    The fill reaches down to zero, below which autoscaling adds no margin, as for bars. It
+    carries ``alpha`` on its face only; the curve stays opaque and is drawn just above its fill.
+    Masked counts and edges leave a gap.
 
     Args:
         ax: The axes to draw on.
@@ -186,7 +192,8 @@ def plot_distribution(
     centers = 0.5 * (edge_values[:-1] + edge_values[1:])
     percent = 100.0 * count_values / float(n_total)
     face = mcolors.to_rgba(fill, alpha)
-    ax.fill_between(centers, percent, facecolor=face, linewidth=0, zorder=zorder)
+    wash = ax.fill_between(centers, percent, facecolor=face, linewidth=0, zorder=zorder)
+    wash.sticky_edges.y.append(0.0)  # autoscaling adds no margin below zero, as for bars
     ax.plot(centers, percent, color=edge, linewidth=linewidth, zorder=zorder + 0.1)
     return Patch(facecolor=face, edgecolor=edge, linewidth=linewidth)
 

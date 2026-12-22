@@ -1,9 +1,9 @@
 """Color pairs, lightness helpers, contrast and the alpha and line constants of the style.
 
 A project's palette maps each role to a ``ColorPair``: the edge carries the role's identity
-(lines, marker edges, bar borders) and the fill is its pale partner, drawn under alpha (bands,
-bar faces, scatter faces). ``check_palette`` tests a palette for the mechanical invariants of
-that contract.
+(lines, marker edges, bar borders) and the fill is its pale partner, drawn under alpha in bands,
+distribution fills and scatter faces and opaque in bar faces. ``check_palette`` tests a palette
+for the mechanical invariants of that contract.
 
 Contrast follows WCAG 2: ``relative_luminance`` is the sRGB relative luminance and
 ``contrast_ratio`` the ratio ``(L1 + 0.05) / (L2 + 0.05)`` of the lighter to the darker
@@ -33,10 +33,10 @@ __all__ = [
 ]
 
 SCATTER_ALPHA: float = 0.6
-"""Alpha for scatter dots, histogram fills and density fills."""
+"""Alpha for scatter dots."""
 
 BAND_ALPHA: float = 0.5
-"""Alpha for mean +/- SEM bands and confidence bands."""
+"""Alpha for mean +/- SEM bands, confidence bands and the fill of ``plot_distribution``."""
 
 LINE_ALPHA: float = 0.95
 """Alpha for curves: mean curves, smooth density overlays and regression lines."""
@@ -65,7 +65,8 @@ class ColorPair(NamedTuple):
     It unpacks as ``fill, edge = pair``.
 
     Attributes:
-        fill: The pale color drawn under alpha: bands, bar faces, scatter faces.
+        fill: The pale color of bands, distribution fills and scatter faces, drawn under alpha,
+            and of bar faces, drawn opaque.
         edge: The darker color that carries identity: lines, marker edges, bar borders.
     """
 

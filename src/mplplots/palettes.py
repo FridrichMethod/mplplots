@@ -11,6 +11,7 @@ from types import MappingProxyType
 import matplotlib as mpl
 import matplotlib.colors as mcolors
 from matplotlib.rcsetup import cycler
+from matplotlib.typing import ColorType
 
 
 def get_colors(
@@ -20,6 +21,10 @@ def get_colors(
     end: float = 0.8,
 ) -> tuple[str, ...]:
     """Sample n evenly-spaced hex colors from a matplotlib colormap.
+
+    A qualitative colormap ("Set2", "tab10") has only a few colors, so the default range repeats
+    some as ``n`` nears that number. Pass ``start=0`` and ``end=1`` for up to that many distinct
+    colors.
 
     Args:
         name: Colormap name (e.g. "Blues", "Set2", "viridis").
@@ -468,7 +473,7 @@ PALETTES: Mapping[str, tuple[str, ...]] = MappingProxyType({
 """Read-only mapping of upper-case palette name to its tuple of hex colors."""
 
 
-def set_palette(palette: str | Sequence[str]) -> None:
+def set_palette(palette: str | Sequence[ColorType]) -> None:
     """Set matplotlib's default color cycle (``rcParams["axes.prop_cycle"]``) to a palette.
 
     Axes created afterward cycle through the palette's colors for new lines, bars, etc. Only
@@ -492,6 +497,7 @@ def set_palette(palette: str | Sequence[str]) -> None:
         >>> with plt.rc_context():
         ...     set_palette(["#1f77b4", "tab:orange"])  # only inside this block
     """
+    colors: tuple[ColorType, ...]
     if isinstance(palette, str):
         try:
             colors = PALETTES[palette.upper()]

@@ -1,6 +1,7 @@
 import math
 
 import matplotlib.colors as mcolors
+import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import numpy as np
 import pytest
@@ -68,6 +69,20 @@ def test_plot_mean_sem_keeps_float64_precision() -> None:
     np.testing.assert_array_equal(line.get_ydata(), [1.0 + 1e-9, 2.0])
 
 
+@pytest.mark.parametrize("dates_on_axis", [False, True])
+def test_plot_mean_sem_plots_dates(dates_on_axis: bool) -> None:
+    dates = np.array(["2024-01-01", "2024-01-08", "2024-01-15"], dtype="datetime64[ns]")
+    fig, ax = plt.subplots()
+    if dates_on_axis:
+        ax.plot(dates, [1, 2, 3])
+    line = plot_mean_sem(ax, dates, [1, 2, 3], [0.1, 0.1, 0.1], fill=FILL, edge=EDGE)
+    days = mdates.date2num(dates)
+    np.testing.assert_array_equal(line.get_xdata(), days)
+    np.testing.assert_array_equal(ax.dataLim.intervalx, (days[0], days[-1]))
+    assert isinstance(ax.xaxis.get_major_formatter(), mdates.AutoDateFormatter)
+    fig.canvas.draw()
+
+
 @pytest.mark.parametrize("masked", ["x", "mean", "sem"])
 def test_plot_mean_sem_leaves_out_masked_points(masked: str) -> None:
     _, ax = plt.subplots()
@@ -76,9 +91,11 @@ def test_plot_mean_sem_leaves_out_masked_points(masked: str) -> None:
     arrays = {
         name: np.ma.array(v, mask=[False, name == masked, False]) for name, v in values.items()
     }
-    plot_mean_sem(ax, arrays["x"], arrays["mean"], arrays["sem"], fill=FILL, edge=EDGE)
+    line = plot_mean_sem(ax, arrays["x"], arrays["mean"], arrays["sem"], fill=FILL, edge=EDGE)
     np.testing.assert_allclose(ax.dataLim.intervalx, (0.0, 2.0))
     np.testing.assert_allclose(ax.dataLim.intervaly, (0.9, 3.1))
+    on_curve = np.isfinite(np.asarray(line.get_xydata())).all(axis=1)
+    np.testing.assert_array_equal(on_curve, [True, masked == "sem", True])
 
 
 def test_plot_mean_sem_takes_a_linestyle() -> None:
@@ -91,9 +108,9 @@ def test_plot_mean_sem_takes_a_linestyle() -> None:
 
 def test_plot_distribution_plots_percent_at_bin_centers() -> None:
     _, ax = plt.subplots()
-    proxy = plot_distribution(ax, [0, 1, 2, 3], [10, 30, 60], 200, fill=FILL, edge=EDGE)
+    proxy = plot_distribution(ax, [0, 1, 3, 7], [10, 30, 60], 200, fill=FILL, edge=EDGE)
     (line,) = ax.lines
-    np.testing.assert_allclose(np.asarray(line.get_xdata()), [0.5, 1.5, 2.5])
+    np.testing.assert_allclose(np.asarray(line.get_xdata()), [0.5, 2.0, 5.0])
     np.testing.assert_allclose(np.asarray(line.get_ydata()), [5.0, 15.0, 30.0])
     assert line.get_linewidth() == 1.0
     assert mcolors.same_color(proxy.get_edgecolor(), EDGE)
@@ -114,6 +131,16 @@ def test_plot_distribution_fills_to_zero_under_the_curve() -> None:
     assert line.get_alpha() is None
     assert wash.get_zorder() == 2.0
     assert line.get_zorder() > wash.get_zorder()
+
+
+@pytest.mark.parametrize("style", mplplots.STYLES)
+def test_plot_distribution_adds_no_margin_below_zero(style: str) -> None:
+    with mplplots.context(style):
+        _, ax = plt.subplots()
+        plot_distribution(ax, [0, 1, 2, 3], [10, 30, 60], 200, fill=FILL, edge=EDGE)
+        assert ax.get_ylim()[0] == 0.0
+        mplplots.auto_ticks(ax)
+        assert ax.get_ylim()[0] == 0.0
 
 
 def test_plot_distribution_leaves_out_masked_bins() -> None:

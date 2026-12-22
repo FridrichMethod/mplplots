@@ -277,6 +277,11 @@ class TestSetPalette:
         set_palette(colors)
         assert _cycle_colors() == colors
 
+    def test_by_rgb_tuples(self) -> None:
+        colors = [(0.1, 0.2, 0.3), (1.0, 0.0, 0.0)]
+        set_palette(colors)
+        assert _cycle_colors() == colors
+
     def test_by_palette_tuple(self) -> None:
         set_palette(ROSE)
         assert _cycle_colors() == list(ROSE)

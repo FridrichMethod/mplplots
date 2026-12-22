@@ -9,10 +9,12 @@ form. `plot_mean_sem` and `plot_distribution` take the fill and edge of a
 
 - `plot_mean_sem(ax, x, mean, sem, *, fill, edge, label=None, linewidth=1.2, linestyle="-", ...)`
   draws a borderless `mean +/- sem` band in `fill` under the mean curve in `edge`, and returns the
-  curve. A second state of the same role takes `linestyle=mpp.SECONDARY_LINESTYLE`.
+  curve. `x` holds numbers, or dates or categories as in `ax.plot`. A second state of the same role
+  takes `linestyle=mpp.SECONDARY_LINESTYLE`.
 - `plot_distribution(ax, edges, counts, n_total, *, fill, edge, ...)` draws pre-binned counts as a
-  curve through the bin centers, filled to zero, in percent of all `n_total` samples per bin. It
-  returns a legend proxy with the same face, edge, and line width.
+  curve through the bin centers, filled to zero, in percent of all `n_total` samples per bin.
+  Autoscaling adds no margin below zero, as for bars. It returns a legend proxy with the same face,
+  edge, and line width.
 - `significance_stars(p)` returns `"***"` below 0.001, `"**"` below 0.01, `"*"` below 0.05, and
   `"n.s."` otherwise, also for NaN. Pass the multiplicity-corrected value.
 - `box_axes(ax)` shows all four spines with ticks on the left and bottom only, for a panel that is
