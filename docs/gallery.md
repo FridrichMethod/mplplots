@@ -6,11 +6,12 @@ how its figures are built.
 
 ## Showcase
 
-Figures at the size and density of a main figure in a journal: 7 in wide, one dominant panel and
-the panels that support it, drawn in the Personal style with the layout helpers of
-[Layout in inches](layout.md) and checked with [`assert_figure`](checking.md). Each comes from its
-own script, `examples/showcase_<name>.py`. No figure shows a measurement: the data are computed
-from a model or simulated from a seeded generator in the script, and each caption says which.
+Figures at the size and density of a main figure in a journal: 7 in wide, one dominant panel and the
+panels that support it, laid out with the helpers of [Layout in inches](layout.md) and checked with
+[`assert_figure`](checking.md). They are drawn in the Personal style, except the last, which is in
+the GraphPadPrism style. Each comes from its own script, `examples/showcase_<name>.py`. No figure
+shows a measurement: the data are computed from a model or simulated from a seeded generator in the
+script, and each caption says which.
 
 <table>
   <tr>
@@ -50,6 +51,12 @@ from a model or simulated from a seeded generator in the script, and each captio
     <td>The free-energy landscape of the Mueller-Brown potential with its minimum free-energy path and two simulated transition paths, picked as examples, framed by the profiles along <i>x</i>, along <i>y</i> and along the path, above one walker over time, picked for its many transitions, and the occupancy of the three states. Curves and bars are computed exactly; the dots are means over 40 simulated Langevin walkers with 95% t intervals. Script: <a href="../examples/showcase_landscape.py"><code>showcase_landscape.py</code></a>.</td>
   </tr>
   <tr>
+    <td><img src="../examples/showcase_spectra.png" alt="A heat map of simulated transient absorption over pump-probe delay and probe wavelength with colored carets where it is cut, kinetic traces below it and spectra at three delays beside it with global-fit lines, a kinetic scheme from A to B to C to the ground state, and a bottom row with true and fitted species spectra, three fitted time constants with their errors, and the singular values of the data and of the residual" width="700"></td>
+  </tr>
+  <tr>
+    <td>Transient absorption simulated from a sequential model, A to B to C to the ground state with time constants of 0.8, 30 and 1200 ps, Gaussian bands, a 0.15 ps instrument response and seeded Gaussian noise (seed 0, the first tried), with its global fit: the map is cut at the carets, for each species at the delay of its largest fitted population and at the maximum of its fitted spectrum; dots are simulated data, lines the fit. Below, the fitted spectra over the true ones, the fitted time constants (bars and &plusmn; are 95% confidence intervals), and the singular values of the data and of the residual: three components stand above the noise, and the fit leaves none. The fit assumes that the time constants increase along the chain: every order of the same three fits the data equally well, each with other spectra. Script: <a href="../examples/showcase_spectra.py"><code>showcase_spectra.py</code></a>.</td>
+  </tr>
+  <tr>
     <td><img src="../examples/showcase_neurons.png" alt="Spike raster of 150 simulated neurons sorted by preferred direction above the population rate and the decoded reach directions, beside eight spiral trajectories in the plane of two principal components, polar tuning curves of three neurons inside a color wheel, and ridge plots of their rates" width="700"></td>
   </tr>
   <tr>
@@ -66,6 +73,12 @@ from a model or simulated from a seeded generator in the script, and each captio
   </tr>
   <tr>
     <td>A directed-evolution campaign simulated on one NK fitness landscape, under a chosen seed: the variants carried forward through ten rounds as a tree colored by activity, with the substitutions of each tip beside it, each round's library with its best variant, and activity against folding cost with the Pareto front. Below, the final library as a sequence logo, with residues under 0.25 bits as gray blocks, and the effect of each kept substitution in the parent against its effect where it was made, with a least-squares fit. Script: <a href="../examples/showcase_evolution.py"><code>showcase_evolution.py</code></a>.</td>
+  </tr>
+  <tr>
+    <td><img src="../examples/showcase_seedlings.png" alt="Simulated seedlings grown in low, medium and high light, in the GraphPadPrism style: light-response curves of net CO2 assimilation that level off higher with more growth light, with a shaded inset of the lowest flux densities, beside leaf area over 40 days, above leaf mass per area of every plant under significance brackets, columns of the leaf, stem and root fractions with the plants on them, and gross assimilation capacity rising with leaf nitrogen along a regression line" width="700"></td>
+  </tr>
+  <tr>
+    <td>The one showcase figure in the GraphPadPrism style: a simulated growth-light experiment with eight seedlings each in low, medium and high light. Bars are the 95% confidence interval of the mean (Student's <i>t</i>, <i>n</i> = 8 plants); in the panels of curves an interval that reaches less than 5.5 pt from its mean is not drawn. The curves are a non-rectangular hyperbola and a logistic curve, fitted by least squares to all plants of a treatment. The inset stretches the shaded range, and in it the symbols of low and high light are moved 10 &micro;mol m<sup>-2</sup> s<sup>-1</sup> to the left and to the right, so that the three do not hide each other. LMA is leaf mass per area; ** is <i>P</i> &lt; 0.01 and *** <i>P</i> &lt; 0.001 in Welch's <i>t</i> tests with Holm's correction. Gross <i>A</i><sub>max</sub> is the asymptote of the gross rate in a hyperbola fitted to each plant, and its regression on leaf nitrogen runs across all 24 plants, so it shows the trend across treatments, not within one. The seed, 0, was not chosen, but the spreads of the model were tuned while looking at this figure. Script: <a href="../examples/showcase_seedlings.py"><code>showcase_seedlings.py</code></a>.</td>
   </tr>
 </table>
 
@@ -196,14 +209,14 @@ bytes.
 
 ## Conventions
 
-The images use the Personal style, except the `graphpadprism_*` images in the GraphPadPrism style
-and the Matplotlib-defaults image of the [style comparison](#style-comparison). The showcase
-figures name no real gene, protein, drug, cohort or data set, and where a seed or an example was
-chosen, the script and the caption say so. Each figure is laid
-out in round inches (its size, the position and size of each axes, and the anchors of legends and
-titles), and the files are saved uncropped with `save_figure`, so they keep that size. The README
-and these pages show every image at 100 pixels per inch of figure width, so the text of each
-figure appears at the same scale. Variables in labels and legends are math text, such as `$x$` and
-`$\sin(x)$`. The scripts need Arial Regular and Italic installed, and `styles_demo.py` Arial Bold
-and Bold Italic as well; they exit with an error without them, instead of writing images in a
-fallback font.
+The images use the Personal style, except the `graphpadprism_*` images and `showcase_seedlings` in
+the GraphPadPrism style and the Matplotlib-defaults image of the
+[style comparison](#style-comparison). The showcase figures name no real gene, protein, drug,
+cohort or data set, and where a seed or an example was chosen, the script and the caption say so.
+Each figure is laid out in round inches (its size, the position and size of each axes, and the anchors of
+legends and titles), and the files are saved uncropped with `save_figure`, so they keep that size.
+The README and these pages show every image at 100 pixels per inch of figure width, so the text of
+each figure appears at the same scale. Variables in labels and legends are math text, such as `$x$`
+and `$\sin(x)$`. The scripts need Arial Regular and Italic installed, and `styles_demo.py` and
+`showcase_seedlings.py` Arial Bold and Bold Italic as well; they exit with an error without them,
+instead of writing images in a fallback font.

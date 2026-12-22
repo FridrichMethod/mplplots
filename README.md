@@ -108,7 +108,8 @@ plt.style.use("mplplots.styles.Personal")  # or "mplplots.styles.GraphPadPrism"
 
 ## Gallery
 
-Three of the showcase figures, each drawn by one script from data that it computes or simulates:
+Four of the showcase figures, each drawn by one script from data that it computes or simulates,
+three in the Personal style and one in the GraphPadPrism style:
 
 <table>
   <tr>
@@ -130,12 +131,10 @@ Three of the showcase figures, each drawn by one script from data that it comput
     <td colspan="2">Simulated structure predictions of a synthetic two-domain protein, with a ribbon drawn in Matplotlib (<a href="examples/showcase_contacts.py">script</a>)</td>
   </tr>
   <tr>
-    <td><img src="examples/personal_bars.png" alt="Grouped bars with replicate dots, confidence intervals, and significance stars" width="360"></td>
-    <td><img src="examples/graphpadprism_bar.png" alt="Bar chart in the GraphPadPrism style with black bar borders" width="300"></td>
+    <td colspan="2"><img src="examples/showcase_seedlings.png" alt="Simulated seedlings grown in low, medium and high light, in the GraphPadPrism style: light-response curves of net CO2 assimilation that level off higher with more growth light, with a shaded inset of the lowest flux densities, beside leaf area over 40 days, above leaf mass per area of every plant under significance brackets, columns of the leaf, stem and root fractions with the plants on them, and gross assimilation capacity rising with leaf nitrogen along a regression line" width="700"></td>
   </tr>
   <tr>
-    <td>Bars, replicates, 95% t intervals, and <code>significance_stars</code></td>
-    <td>The <code>GraphPadPrism</code> style, with Prism's black bar borders</td>
+    <td colspan="2">A simulated growth-light experiment in the <code>GraphPadPrism</code> style: fitted light-response and growth curves, a column scatter with computed significance, and columns with every plant (<a href="examples/showcase_seedlings.py">script</a>)</td>
   </tr>
 </table>
 
