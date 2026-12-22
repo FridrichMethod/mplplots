@@ -13,8 +13,9 @@ The Personal style shows minor ticks on both axes and sets `xtick.minor.ndivs` a
 `ytick.minor.ndivs` to 2. Wherever Matplotlib's default minor locator (`AutoMinorLocator`) places
 minor ticks, as on a linear axis of numbers, there is one minor tick halfway between each pair of
 major ticks, instead of Matplotlib's 3 or 4. Log axes keep their own minor ticks. On linear
-numeric axes `auto_ticks` sets its own minor ticks, and on categorical axes it removes them, so the
-setting does not change them there (see [`auto_ticks`](#auto_ticks)).
+numeric axes `auto_ticks` sets its own minor ticks, and on categorical axes and linear axes with
+written tick labels it removes them, so the setting does not change them there (see
+[`auto_ticks`](#auto_ticks)).
 
 The GraphPadPrism style keeps minor ticks off, as Prism draws none, and does not set
 `xtick.minor.ndivs` or `ytick.minor.ndivs`. Applied with `mpp.use` or `mpp.context`, which first
@@ -71,20 +72,29 @@ linear axis of numbers:
   - Inverted axes stay inverted. The limits mean the same as in `ax.set_xlim(left, right)` and
     `ax.set_ylim(bottom, top)`, so on an inverted y-axis `bottom` is the larger value.
 
-Other axes keep Matplotlib's own tick positions:
+Other axes keep their own major ticks:
 
 - **Log and other non-linear scales, dates, and other units:** unset limits also move out to the
   nearest major tick, so a log axis runs from one labeled decade to another.
 - **Categorical axes** (string data, such as the `"A"`, `"B"`, `"C"` above) keep one tick per
-  category and lose their minor ticks. Their limits are not changed, so the axis line extends
-  half a category past the outer bars.
+  category and lose their minor ticks. Their limits are not changed, so the axis line ends a
+  little past the outer bars.
+- **Linear axes with written tick labels**, from a plotting method (`ax.boxplot`) or by hand
+  (`ax.set_xticks(positions, labels)`), are treated like categorical axes: they keep their ticks,
+  labels and limits and lose their minor ticks.
+- **The angle axis of a polar plot** keeps its ticks and its range; the radius is an axis of
+  numbers like any other.
 
 A limit you pass is applied to every kind of axis.
 
-Call it **after** plotting your data, because it works from the limits the data produce. It
-replaces the major tick locators of linear numeric axes. If you set custom tick positions or
-labels on such an axis (for example, the group labels of a grouped bar chart with numeric bar
-positions), set them after calling `auto_ticks`.
+Call it **after** plotting your data, because it works from the limits the data produce. On axes
+that panels share, plot every panel first: the limits set on one panel apply to all of them and
+turn autoscaling off, so data drawn later can fall outside the view.
+
+`auto_ticks` replaces the major tick locators of linear numeric axes. If you set custom tick
+positions without labels on such an axis, set them after calling it. Written labels (for example,
+the group labels of a grouped bar chart with numeric bar positions) can come before or after; if
+they come before, the limits of the axis stay as they are.
 
 ### Choosing limits
 
@@ -94,7 +104,8 @@ from 0 to 35 with `bottom=0` come out as 0 to 40 every 10, four intervals with t
 each; `top=35` gives seven intervals of 5 and `top=50` five of 10, each with one minor tick. Up to
 about eight
 intervals read well while the tick labels keep clear of each other. On an axis shorter than about
-1 in, six intervals crowd the labels; Matplotlib's own ticks, which follow the length of the axis,
+1 in, six intervals crowd the labels, and x labels of four digits already run together at 1.5 in
+(Personal) or 2 in (GraphPadPrism); Matplotlib's own ticks, which follow the length of the axis,
 or a `MultipleLocator` spacing fit better there. The Personal gallery figures choose their limits
 this way, and rule L2 of the
 [style guide](../src/mplplots/data/skills/mplplots/references/style-guide.md) asks the same of

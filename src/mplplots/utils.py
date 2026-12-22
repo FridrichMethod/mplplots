@@ -12,10 +12,12 @@ import numpy.typing as npt
 from matplotlib import ticker
 from matplotlib.axes import Axes
 from matplotlib.axis import Axis
-from matplotlib.category import StrCategoryConverter
+from matplotlib.category import StrCategoryConverter, StrCategoryFormatter
 from matplotlib.figure import Figure
 from matplotlib.legend import Legend
 from matplotlib.mathtext import MathTextParser
+from matplotlib.projections.polar import RadialLocator
+from matplotlib.scale import LogTransform
 from matplotlib.text import Text
 from matplotlib.transforms import Bbox, ScaledTranslation, Transform
 
@@ -212,19 +214,22 @@ def auto_ticks(
 
     - **Linear numeric axes** get about six major ticks, spaced 1, 2, 2.5 or 5 times a
       power of 10. Minor ticks split each major interval into halves with six or more
-      visible major ticks, quarters with five (fifths if the spacing is 2.5 or 5, so minor
-      ticks stay on round values), and fifths with four or fewer.
+      visible major ticks, quarters with five and fifths with four or fewer; below six, a
+      spacing of 2.5 or 5 always gets fifths and a spacing of 2 quarters, so minor ticks
+      stay on round values.
     - **Log and other non-linear scales, dates and other units** keep Matplotlib's own
       ticks.
-    - **Categorical axes** (string data, as in ``ax.bar(["A", "B"], ...)``) keep one tick
-      per category and lose their minor ticks. Their limits are not changed.
+    - **Categorical axes** (string data, as in ``ax.bar(["A", "B"], ...)``) and linear axes
+      whose tick labels are already written (``ax.boxplot``, ``ax.set_xticks(positions,
+      labels)``) keep their ticks and labels and lose their minor ticks. Their limits are not
+      changed.
+    - **The angle axis of a polar plot** keeps its ticks and limits.
 
-    On every axis except categorical ones, each limit left unset moves out to the nearest
-    major tick, so the axis starts and ends on a tick. A limit you pass is kept as given. On
-    a linear axis the tick spacing is then chosen so that this limit is a major tick too
-    (``right=7`` gives a tick every 1), if a round spacing with at most 10 intervals allows
-    it; otherwise that end stays between ticks (for example ``bottom=-1.2``). Inverted axes
-    stay inverted.
+    On every other axis, each limit left unset moves out to the nearest major tick, so the
+    axis starts and ends on a tick. A limit you pass is kept as given. On a linear axis the
+    tick spacing is then chosen so that this limit is a major tick too (``right=7`` gives a
+    tick every 1), if a round spacing with at most 10 intervals allows it; otherwise that end
+    stays between ticks (for example ``bottom=-1.2``). Inverted axes stay inverted.
 
     Args:
         ax: The axes to set ticks for.
@@ -234,7 +239,9 @@ def auto_ticks(
         bottom: Value at the bottom edge of the y-axis. If None, it moves to a major tick.
 
     Notes:
-        Call this after plotting, because it works from the limits the data produce.
+        Call this after plotting, because it works from the limits the data produce. On
+        axes that panels share, plot every panel first: the limits set on one panel apply to
+        all of them and turn autoscaling off, so data drawn later can fall outside the view.
         The limits mean the same as in ``ax.set_xlim(left, right)`` and
         ``ax.set_ylim(bottom, top)``: on an inverted y-axis, ``bottom`` is the larger value.
     """
@@ -255,6 +262,9 @@ _MAX_INTERVALS = 10
 # the wider range), so snapping repeats until the ends sit on ticks.
 _MAX_SNAP_ROUNDS = 10
 
+# Decades added to a log axis, at most, while looking for limits that are major ticks.
+_MAX_EXTRA_DECADES = 10
+
 # Times a view is widened while looking for a tick beyond one of its ends.
 _MAX_PROBES = 5
 
@@ -273,11 +283,16 @@ def _auto_axis_ticks(axis: Axis, set_lim: _SetLim, start: float | None, end: flo
     if start is not None or end is not None:
         set_lim(start, end)
 
+    # The angle axis of a polar plot keeps its full circle and its ticks in degrees.
+    if getattr(axis, "axis_name", "") == "theta":
+        return
+
     converter = _get_converter(axis)
-    if isinstance(converter, StrCategoryConverter):
+    linear = converter is None and axis.get_scale() == "linear"
+    if isinstance(converter, StrCategoryConverter) or (linear and names_items(axis)):
         axis.set_minor_locator(ticker.NullLocator())
         return
-    if converter is not None or axis.get_scale() != "linear":
+    if not linear:
         _snap_ends(axis, set_lim, start, end)
         return
 
@@ -319,20 +334,81 @@ def _view_interval(axis: Axis) -> tuple[float, float]:
 def _snap_ends(axis: Axis, set_lim: _SetLim, start: float | None, end: float | None) -> None:
     """Move each unset end of the axis out to the nearest major tick at or beyond it.
 
-    If the ends do not settle on ticks, the limits are left as they were.
+    If the ends do not settle on ticks, the limits are left as they were. On a log axis with
+    Matplotlib's log ticks whose ends are off the ticks again after a move, the limits of
+    :func:`_decade_limits` come first.
     """
     if start is not None and end is not None:
         return
     before = _view_interval(axis)
-    for _ in range(_MAX_SNAP_ROUNDS):
+    for n_moves in range(_MAX_SNAP_ROUNDS):
         view_start, view_end = _view_interval(axis)
         tick_start, tick_end = _outer_ticks(axis, view_start, view_end)
         new_start = view_start if start is not None or tick_start is None else tick_start
         new_end = view_end if end is not None or tick_end is None else tick_end
         if new_start == view_start and new_end == view_end:
             return
+        if n_moves > 0:
+            limits = _decade_limits(axis, before, (new_start, new_end), start, end)
+            if limits is not None:
+                set_lim(*limits)
+                return
         set_lim(new_start, new_end)
     set_lim(*before)
+
+
+def _decade_limits(
+    axis: Axis,
+    view: tuple[float, float],
+    widest: tuple[float, float],
+    start: float | None,
+    end: float | None,
+) -> tuple[float, float] | None:
+    """Return the limits that put a log axis on major ticks with the fewest added decades.
+
+    LogLocator can choose another spacing for every wider view, so ends that follow its ticks
+    outward can run far past the data. Here the unset ends move to whole powers of the base, one
+    more power at a time and split between the two ends as evenly as possible, until each is on
+    a major tick.
+
+    Args:
+        axis: The axis.
+        view: The (start, end) limits to widen.
+        widest: The (start, end) limits that the result must be narrower than.
+        start: Fixed limit at the start edge, or None.
+        end: Fixed limit at the end edge, or None.
+
+    Returns:
+        The (start, end) limits, or None if there are none or the axis is not a log axis with a
+        LogLocator.
+    """
+    transform = axis.get_transform()
+    # Another locator, such as MultipleLocator, may return billions of ticks for so wide a view.
+    if not (
+        isinstance(transform, LogTransform) and isinstance(_major_locator(axis), ticker.LogLocator)
+    ):
+        return None
+    base = float(transform.base)
+    inverted = view[0] > view[1]
+    low, high = sorted(view)
+    low_fixed = (end if inverted else start) is not None
+    high_fixed = (start if inverted else end) is not None
+    t_low, t_high = (float(v) for v in transform.transform(np.array([low, high])))
+    first, last = math.floor(t_low + 1e-9), math.ceil(t_high - 1e-9)
+    span = (t_high if high_fixed else last) - (t_low if low_fixed else first)
+    t_widest = transform.transform(np.array(widest))
+    room = abs(float(t_widest[1] - t_widest[0])) - span
+    for extra in range(min(math.ceil(room - 1e-9), _MAX_EXTRA_DECADES + 1)):
+        for below in sorted(range(extra + 1), key=lambda n: abs(2 * n - extra)):
+            above = extra - below
+            if (low_fixed and below) or (high_fixed and above):
+                continue
+            new_low = low if low_fixed else base ** (first - below)
+            new_high = high if high_fixed else base ** (last + above)
+            tick_low, tick_high = _outer_ticks(axis, new_low, new_high)
+            if (low_fixed or tick_low == new_low) and (high_fixed or tick_high == new_high):
+                return (new_high, new_low) if inverted else (new_low, new_high)
+    return None
 
 
 def _outer_ticks(
@@ -383,12 +459,28 @@ def _scaled_major_ticks(
     return ticks[finite], scaled[finite]
 
 
+def _major_locator(axis: Axis) -> ticker.Locator:
+    """Return the major locator of an axis, without the wrapper that a polar radius puts on it.
+
+    The wrapper, at times two of them, leaves out the tick at the center of a circle.
+    """
+    locator = axis.get_major_locator()
+    while isinstance(locator, RadialLocator):
+        locator = locator.base
+    return locator
+
+
 def _major_ticks_for_view(axis: Axis, low: float, high: float) -> npt.NDArray[np.float64]:
     """Return the major tick locations the axis' locator gives for a view of (low, high)."""
+    locator = _major_locator(axis)
+    # Panels that share the axis share its locator, which reads the view of only one of them.
+    owner = locator.axis
+    if isinstance(owner, Axis):
+        axis = owner
     saved = _view_interval(axis)
     axis.set_view_interval(low, high, ignore=True)
     try:
-        return np.asarray(axis.get_majorticklocs(), dtype=float)
+        return np.asarray(locator(), dtype=float)
     finally:
         axis.set_view_interval(*saved, ignore=True)
 
@@ -466,11 +558,39 @@ def _minor_divisions(axis: Axis) -> int:
 
 
 def _get_converter(axis: Axis) -> object:
-    """Return the axis' unit converter, or None for plain numbers.
+    """Return the unit converter of the axis or of one that shares its ticks, or None for numbers.
 
-    ``Axis.get_converter()`` is new in Matplotlib 3.10, which deprecated ``Axis.converter``.
+    Shared axes share their ticks and limits but not the converter, which only the axes that
+    drew the dates or categories have. ``Axis.get_converter()`` is new in Matplotlib 3.10, which
+    deprecated ``Axis.converter``.
     """
-    get_converter = getattr(axis, "get_converter", None)
-    if callable(get_converter):
-        return get_converter()
-    return getattr(axis, "converter", None)
+    ax = axis.axes
+    if axis is ax.xaxis:
+        shared = [axis, *(sibling.xaxis for sibling in ax.get_shared_x_axes().get_siblings(ax))]
+    else:
+        shared = [axis, *(sibling.yaxis for sibling in ax.get_shared_y_axes().get_siblings(ax))]
+    for sibling in shared:
+        get_converter = getattr(sibling, "get_converter", None)
+        if callable(get_converter):
+            converter = get_converter()
+        else:
+            converter = getattr(sibling, "converter", None)
+        if converter is not None:
+            return converter
+    return None
+
+
+def names_items(axis: Axis) -> bool:
+    """Return whether the major tick labels of an axis name items instead of giving numbers.
+
+    That is an axis of string categories (``ax.bar(["A", "B"], ...)``) and one whose labels
+    were written by hand (``ax.set_xticks(positions, labels)``, ``ax.set_xticklabels``) or by a
+    plotting method (``ax.boxplot``).
+    """
+    formatter = axis.get_major_formatter()
+    if isinstance(formatter, (StrCategoryFormatter, ticker.FixedFormatter)):
+        return True
+    # Axis.set_ticklabels maps fixed tick positions to their labels with a FuncFormatter around
+    # a partial of the private Axis._format_with_dict.
+    written = getattr(getattr(formatter, "func", None), "func", None)
+    return getattr(written, "__name__", "") == "_format_with_dict"

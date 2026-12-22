@@ -21,6 +21,24 @@ All notable changes to mplplots are recorded here. The format follows
   guidance for checking the saved figure at print size. The style guide clarifies axis limits,
   reference drawing order and uncertainty labels. The packaged styles are unchanged.
 
+### Fixed
+
+- `auto_ticks` keeps the tick labels that a plot already has on a linear axis, such as the group
+  names of `ax.boxplot`, a pandas bar chart, a heatmap or `ax.set_xticks(positions, labels)`. It
+  used to replace the ticks under them, which put the names of a box plot under the wrong boxes and
+  dropped names elsewhere. Such an axis now keeps its ticks and limits and loses its minor ticks,
+  like a categorical axis.
+- `auto_ticks` on a twin or stacked panel keeps the category names or date ticks of the axis it
+  shares, also when that panel itself was drawn at plain numbers, and ends a shared date, symlog or
+  logit axis on major ticks whichever of the panels it is called on.
+- `auto_ticks` no longer lets the ends of a log axis run from tick to tick away from the data. With
+  Matplotlib 3.11 in the Personal style, data from 2e1 to 6e9 on a 2 x 1.5 in panel gave an axis
+  from 1e-15 to 1e20 and now give 1e-2 to 1e13. An axis of many decades, or one on a small panel,
+  can still end several decades past the data, where its few ticks are. Some log axes come out
+  narrower than before.
+- `auto_ticks` leaves the angle axis of a polar plot at its full circle with its ticks in degrees,
+  and sets round ticks on the radius only.
+
 ## [0.6.0] - 2026-12-04
 
 The style checker reports a continuous axis that starts or ends between major ticks, and the

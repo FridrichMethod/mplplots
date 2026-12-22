@@ -6,7 +6,7 @@ import io
 import uuid
 from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import matplotlib
 import matplotlib.font_manager as fm
@@ -94,6 +94,9 @@ class TestAutoTicks:
         [
             # Six or more major ticks: halves.
             ((0, 10), {"left": 0, "right": 10}, [0, 2, 4, 6, 8, 10], 2),
+            ((0.4, 5.6), {}, [0, 1, 2, 3, 4, 5, 6], 2),
+            # 0.7 / 0.1 is not exactly 7 in floating point.
+            ((0, 0.65), {"left": 0, "right": 0.7}, [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7], 2),
             # Five: quarters, or fifths when spaced 2.5 or 5 (every 1, not 1.25).
             ((0, 4), {"left": 0, "right": 4}, [0, 1, 2, 3, 4], 4),
             ((0, 20), {"left": 0, "right": 20}, [0, 5, 10, 15, 20], 5),
@@ -162,6 +165,7 @@ class TestAutoTicks:
         assert first == second
 
     def test_categorical_axis_keeps_one_tick_per_category(self) -> None:
+        mplplots.use()  # The Personal style shows minor ticks.
         fig, ax = plt.subplots()
         ax.bar(["A", "B", "C"], [23, 45, 12])
         xlim = ax.get_xlim()
@@ -191,6 +195,57 @@ class TestAutoTicks:
         assert ax.get_xlim() == (-1, 3)
         assert list(ax.get_xticks()) == [0, 1, 2]
 
+    def test_box_plot_keeps_its_labels_at_the_boxes(self) -> None:
+        # boxplot labels its ticks in order, so other ticks would put the labels at other boxes.
+        fig, ax = plt.subplots()
+        ax.boxplot([[1, 2, 3], [4, 5, 6], [7, 8, 9]])
+        xlim = ax.get_xlim()
+        auto_ticks(ax, bottom=0)
+        fig.canvas.draw()
+        assert list(ax.get_xticks()) == [1, 2, 3]
+        assert [label.get_text() for label in ax.get_xticklabels()] == ["1", "2", "3"]
+        assert ax.get_xlim() == xlim
+        # The numeric y-axis is still handled.
+        assert _ends_on_ticks(ax.get_yticks(), ax.get_ylim())
+
+    def test_written_tick_labels_stay(self) -> None:
+        mplplots.use()  # The Personal style shows minor ticks.
+        fig, ax = plt.subplots()
+        ax.barh(range(8), range(1, 9))
+        ax.set_yticks(range(8), list("ABCDEFGH"))
+        ylim = ax.get_ylim()
+        auto_ticks(ax, left=0)
+        fig.canvas.draw()
+        assert list(ax.get_yticks()) == list(range(8))
+        assert [label.get_text() for label in ax.get_yticklabels()] == list("ABCDEFGH")
+        assert ax.get_ylim() == ylim
+        assert isinstance(ax.yaxis.get_minor_locator(), ticker.NullLocator)
+
+    def test_log_axis_with_written_labels_keeps_its_minor_ticks(self) -> None:
+        _, ax = plt.subplots()
+        ax.plot([2, 10, 100, 700], [1, 2, 3, 4])
+        ax.set_xscale("log")
+        ax.set_xticks([1, 10, 100, 1000], ["1", "10", "100", "1000"])
+        minor = ax.xaxis.get_minor_locator()
+        auto_ticks(ax)
+        assert ax.xaxis.get_minor_locator() is minor
+        assert ax.get_xlim() == pytest.approx((1, 1000))
+
+    def test_twin_with_numbers_keeps_the_categories(self) -> None:
+        # The twin shares the ticks and limits of the x-axis but was drawn at numbers.
+        fig, ax = plt.subplots()
+        ax.bar(list("ABCDEFGH"), range(1, 9))
+        twin = ax.twinx()
+        twin.plot(range(8), range(8))
+        xlim = ax.get_xlim()
+        auto_ticks(ax, bottom=0)
+        auto_ticks(twin, bottom=0)
+        fig.canvas.draw()
+        assert list(ax.get_xticks()) == list(range(8))
+        assert [label.get_text() for label in ax.get_xticklabels()] == list("ABCDEFGH")
+        assert ax.get_xlim() == xlim
+        assert isinstance(ax.xaxis.get_minor_locator(), ticker.NullLocator)
+
     @pytest.mark.parametrize("which", ["x", "y"])
     def test_inverted_axis_stays_inverted(self, which: str) -> None:
         _, ax = plt.subplots()
@@ -205,12 +260,13 @@ class TestAutoTicks:
 
     def test_inverted_axis_takes_explicit_limit(self) -> None:
         _, ax = plt.subplots()
-        ax.plot([0, 1], [0.3, 9.7])
+        ax.plot([0, 1], [1.2, 9.7])
         ax.invert_yaxis()
-        # As in ax.set_ylim(top=0): the top edge of the inverted axis shows 0.
-        auto_ticks(ax, top=0)
+        # As in ax.set_ylim(top=1): the top edge of the inverted axis shows 1, which the default
+        # spacing of 2 would leave between ticks.
+        auto_ticks(ax, top=1)
         bottom, top = ax.get_ylim()
-        assert top == 0
+        assert top == 1
         assert bottom > top
         assert _ends_on_ticks(ax.get_yticks(), (bottom, top))
 
@@ -235,6 +291,75 @@ class TestAutoTicks:
         ax.set_xscale("log")
         auto_ticks(ax, left=2)
         assert ax.get_xlim() == pytest.approx((2, 1000))
+
+    @pytest.mark.parametrize("inverted", [False, True])
+    @pytest.mark.parametrize(
+        ("size", "base", "fixed"),
+        [
+            ((2, 1.5), 10, None),
+            ((1.5, 1), 10, None),
+            ((1.5, 1), 10, "low"),
+            ((1.5, 1), 10, "high"),
+            ((2, 1.5), 2, None),
+        ],
+    )
+    def test_wide_log_axis_stays_near_the_data(
+        self, size: tuple[float, float], base: int, fixed: str | None, inverted: bool
+    ) -> None:
+        # LogLocator can choose another spacing for every wider view, so an end that has moved
+        # to a tick can be off the ticks again. The ends must not follow them without bound.
+        mplplots.use()
+        ax = add_axes_inches(plt.figure(figsize=(3, 2.5)), 0.5, 0.5, *size)
+        ax.set_yscale("log", base=base)
+        for decades in range(5, 15):
+            for first in range(-12, 3):
+                low, high = 1.5 * float(base) ** first, 0.75 * float(base) ** (first + decades)
+                ax.set_ylim((high, low) if inverted else (low, high))
+                limits = {}
+                if fixed is not None:
+                    edge = "bottom" if (fixed == "low") != inverted else "top"
+                    limits = {edge: low if fixed == "low" else high}
+                auto_ticks(ax, **limits)
+                view = ax.get_ylim()
+                assert (view[0] > view[1]) == inverted
+                new_low, new_high = sorted(view)
+                assert new_low == low if fixed == "low" else new_low <= low
+                assert new_high == high if fixed == "high" else new_high >= high
+                ends = np.log([new_low, new_high]) / np.log(base)
+                ticks = np.log(ax.get_yticks()) / np.log(base)
+                on_ticks = [bool(np.min(np.abs(ticks - end)) < 1e-6) for end in ends]
+                assert on_ticks == [fixed != "low", fixed != "high"], (low, high, view)
+                assert ends[1] - ends[0] <= decades + 5, (low, high, view)
+                if fixed is None:  # The added decades are split between the two ends.
+                    below, above = first - ends[0], ends[1] - (first + decades)
+                    assert abs(below - above) < 3.5, (low, high, view)
+                auto_ticks(ax, **limits)
+                assert ax.get_ylim() == view
+
+    def test_log_axis_ends_on_ticks_between_decades(self) -> None:
+        _, ax = plt.subplots()
+        ax.set_yscale("log")
+        ax.yaxis.set_major_locator(ticker.LogLocator(subs=(1, 2, 5)))
+        ax.set_ylim(3.2, 18)
+        auto_ticks(ax)
+        assert ax.get_ylim() == pytest.approx((2, 20))
+        # Limits that are ticks but not decades stay.
+        auto_ticks(ax)
+        assert ax.get_ylim() == pytest.approx((2, 20))
+
+    def test_log_axis_with_evenly_spaced_ticks_is_not_probed_far_beyond_the_data(self) -> None:
+        class Locator(ticker.MultipleLocator):
+            def tick_values(self, vmin: float, vmax: float) -> Any:
+                assert vmax < 1e5  # It would fill the memory with ticks some decades further.
+                return super().tick_values(vmin, vmax)
+
+        _, ax = plt.subplots(figsize=(2, 1.5))
+        ax.set_yscale("log")
+        ax.yaxis.set_major_locator(Locator(20))
+        ax.set_ylim(10, 100)  # The tick below 10 is 0, which a log axis cannot reach.
+        with pytest.warns(UserWarning, match="non-positive"):
+            auto_ticks(ax)
+        assert ax.get_ylim() == (10, 100)
 
     def test_log_axis_takes_explicit_limits(self) -> None:
         _, ax = plt.subplots()
@@ -265,6 +390,53 @@ class TestAutoTicks:
         assert high >= data_high
         assert ax.xaxis.get_major_locator() is major
         assert ax.xaxis.get_minor_locator() is minor
+
+    @pytest.mark.parametrize("panel", [0, 1])
+    def test_shared_date_axis_ends_on_ticks_from_any_panel(self, panel: int) -> None:
+        # The panels share one locator, which reads the view of only one of them.
+        _, axes = plt.subplots(2, 1, sharex=True)
+        days = np.arange("2024-01-03", "2024-03-05", dtype="datetime64[D]")
+        for ax in axes:
+            ax.plot(days, np.arange(days.size))
+        auto_ticks(axes[panel])
+        low, high = axes[0].get_xlim()
+        data_low, data_high = axes[0].xaxis.get_data_interval()
+        assert _ends_on_ticks(axes[0].get_xticks(), (low, high))
+        assert low <= data_low
+        assert high >= data_high
+
+    def test_twin_without_dates_keeps_the_date_ticks(self) -> None:
+        _, ax = plt.subplots()
+        days = np.arange("2024-01-03", "2024-03-05", dtype="datetime64[D]")
+        ax.plot(days, np.arange(days.size))
+        twin = ax.twinx()
+        twin.axhline(1)
+        major, minor = ax.xaxis.get_major_locator(), ax.xaxis.get_minor_locator()
+        auto_ticks(twin)
+        assert ax.xaxis.get_major_locator() is major
+        assert ax.xaxis.get_minor_locator() is minor
+        assert _ends_on_ticks(ax.get_xticks(), ax.get_xlim())
+
+    @pytest.mark.parametrize("limits", [{}, {"bottom": 0}])
+    def test_polar_plot_keeps_the_full_circle(self, limits: dict[str, float]) -> None:
+        _, ax = plt.subplots(subplot_kw={"projection": "polar"})
+        theta = np.linspace(0, 2 * np.pi, 361)
+        ax.plot(theta, 1 + np.cos(theta))
+        angles = ax.get_xticks()
+        auto_ticks(ax, **limits)
+        assert ax.get_xlim() == pytest.approx((0, 2 * np.pi))
+        assert list(ax.get_xticks()) == list(angles)
+        # The radius is still handled, though Matplotlib leaves out its tick at the center.
+        assert ax.get_ylim() == (0, 2.5)
+        assert np.any(np.isclose(ax.get_yticks(), 2.5))
+
+    def test_polar_log_radius_ends_on_ticks(self) -> None:
+        _, ax = plt.subplots(subplot_kw={"projection": "polar"})
+        theta = np.linspace(0, 2 * np.pi, 361)
+        ax.plot(theta, 10 ** (3 + 2.5 * np.cos(theta)))
+        ax.set_yscale("log")
+        auto_ticks(ax)
+        assert ax.get_ylim() == pytest.approx((1, 1e6))
 
     def test_fixed_limit_gets_a_spacing_that_puts_it_on_a_tick(self) -> None:
         # The default spacing for 0 to 7 is 2, which would leave 7 between ticks.

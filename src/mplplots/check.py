@@ -27,7 +27,6 @@ import numpy as np
 from matplotlib import font_manager, rc_params_from_file, rcParamsDefault
 from matplotlib.artist import Artist
 from matplotlib.axis import Axis, Tick
-from matplotlib.category import StrCategoryFormatter
 from matplotlib.figure import Figure, SubFigure
 from matplotlib.font_manager import FontProperties
 from matplotlib.layout_engine import PlaceHolderLayoutEngine
@@ -37,10 +36,10 @@ from matplotlib.patches import Patch
 from matplotlib.spines import Spine
 from matplotlib.table import Table
 from matplotlib.text import Annotation, Text
-from matplotlib.ticker import FixedFormatter
 from matplotlib.transforms import Bbox, BboxBase
 
 from mplplots.styles import DEFAULT_STYLE, style_path
+from mplplots.utils import names_items
 
 if TYPE_CHECKING:
     from matplotlib.axes._base import _AxesBase  # Axes, and SecondaryAxis among child axes
@@ -712,21 +711,6 @@ def _check_legend_frame(context: _Context) -> Iterator[tuple[str, str]]:
             yield f"{owner} {_legend_name(legend)}", "has a frame; the style draws none"
 
 
-def _names_items(axis: Axis) -> bool:
-    """Return whether the major tick labels of an axis name items instead of giving numbers.
-
-    That is an axis of string categories (``ax.bar(["A", "B"], ...)``) and one whose labels
-    were written by hand (``ax.set_xticks(positions, labels)``, ``ax.set_xticklabels``).
-    """
-    formatter = axis.get_major_formatter()
-    if isinstance(formatter, (StrCategoryFormatter, FixedFormatter)):
-        return True
-    # Axis.set_ticklabels maps fixed tick positions to their labels with a FuncFormatter around
-    # a partial of the private Axis._format_with_dict.
-    written = getattr(getattr(formatter, "func", None), "func", None)
-    return getattr(written, "__name__", "") == "_format_with_dict"
-
-
 def _is_secondary(ax: _AxesBase) -> bool:
     """Return whether an axes is a secondary axis, whose limits follow its parent's."""
     # SecondaryAxis lives in a private module of Matplotlib, so it is recognized by its name.
@@ -791,7 +775,7 @@ def _check_axis_ends(context: _Context) -> Iterator[tuple[str, str]]:
             ("x", ax.xaxis, box.width, ax.get_shared_x_axes()),
             ("y", ax.yaxis, box.height, ax.get_shared_y_axes()),
         ):
-            if not axis.get_visible() or _names_items(axis) or (name, id(ax)) in reported:
+            if not axis.get_visible() or names_items(axis) or (name, id(ax)) in reported:
                 continue
             ticks = context.scene.ticks.get(axis, ())
             off = _ends_off_ticks(axis, ticks, pixels * 72.0 / context.fig.dpi)
