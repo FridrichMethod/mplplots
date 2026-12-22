@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import copy
 import io
+import pickle
 import uuid
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -520,6 +522,14 @@ class TestInchLayout:
         fig.set_size_inches(5, 4)
         assert _inches(fig, ax) == pytest.approx((0.5, 0.4, 2.75, 1.9))
 
+    @pytest.mark.parametrize("pickled", [False, True])
+    def test_axis_lengths_stay_when_a_copy_of_the_figure_is_resized(self, pickled: bool) -> None:
+        fig = plt.figure(figsize=(3, 2.25))
+        add_axes_inches(fig, 0.5, 0.4, 2.25, 1.5)
+        clone = pickle.loads(pickle.dumps(fig)) if pickled else copy.deepcopy(fig)
+        clone.set_size_inches(5, 4)
+        assert _inches(clone, clone.axes[0]) == pytest.approx((0.5, 0.4, 2.75, 1.9))
+
     def test_saved_file_keeps_axis_lengths(self) -> None:
         with plt.style.context(STYLE_PATH):
             fig = plt.figure(figsize=(2, 1.5))
@@ -558,6 +568,22 @@ class TestInchLayout:
             fig.set_size_inches(*size)
             extents = _inches(fig, legend)
             assert (extents[corner[0]], extents[corner[1]]) == pytest.approx((3.1, 1.9))
+
+    def test_legend_inches_keeps_its_distance_to_the_axes_in_a_cropped_file(self) -> None:
+        fig = plt.figure(figsize=(4.5, 3))
+        ax = add_axes_inches(fig, 1, 1, 2, 1.5)
+        ax.set_facecolor("blue")
+        legend_inches(ax, 3.1, 2.5, handles=[Rectangle((0, 0), 1, 1, color="red")], labels=["data"])
+        offsets = []
+        for bbox_inches in (None, "tight"):
+            buffer = io.BytesIO()
+            fig.savefig(buffer, format="png", dpi=100, bbox_inches=bbox_inches)
+            buffer.seek(0)
+            image = plt.imread(buffer)[..., :3]
+            handle, face = (np.argwhere((image == rgb).all(-1)) for rgb in ((1, 0, 0), (0, 0, 1)))
+            assert handle.size, bbox_inches
+            offsets.append(handle.min(axis=0) - face.min(axis=0))
+        assert offsets[1] == pytest.approx(offsets[0], abs=1)
 
     def test_legend_inches_passes_options_on(self) -> None:
         fig = plt.figure(figsize=(4, 2))

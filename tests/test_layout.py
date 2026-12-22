@@ -1,11 +1,13 @@
 import math
 import warnings
 
+import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import pytest
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from matplotlib.legend import Legend
+from matplotlib.text import Text
 from matplotlib.transforms import Bbox
 
 from mplplots import layout, utils
@@ -73,6 +75,9 @@ def test_grid_inches_default_margins_hold_the_last_tick_label(upper: float) -> N
     # round_numbers puts a tick at the end of each axis, so its label overhangs the axes by
     # half its width: up to six characters of 8 pt text fit in the default right margin.
     with context():
+        font = fm.get_font(fm.findfont(fm.FontProperties()))
+        if upper == 100000.0 and font.family_name == "DejaVu Sans":
+            pytest.skip("DejaVu Sans is wider than Arial, which the default margin is sized for")
         fig, (ax,) = grid_inches(width=2.0, height=1.5)
         ax.set_xlim(0.0, upper)
         assert [issue for issue in check_figure(fig) if issue.rule == "off-canvas"] == []
@@ -109,6 +114,19 @@ def test_grid_inches_shares_axes_and_hides_inner_tick_labels() -> None:
     assert any(label.get_visible() for label in axes[0].get_yticklabels())
 
 
+def test_grid_inches_hides_inner_minor_tick_labels() -> None:
+    fig, axes = grid_inches(2, 2, width=1.5, height=1.0, sharex=True, sharey=True)
+    # Matplotlib labels the minor ticks of a log axis that spans less than a decade.
+    axes[0].set(xscale="log", yscale="log", xlim=(1, 5), ylim=(1, 5))
+    fig.draw_without_rendering()
+
+    def labeled(labels: list[Text]) -> bool:
+        return any(label.get_visible() and label.get_text() for label in labels)
+
+    assert [labeled(ax.get_xticklabels(minor=True)) for ax in axes] == [False, False, True, True]
+    assert [labeled(ax.get_yticklabels(minor=True)) for ax in axes] == [True, False, True, False]
+
+
 @pytest.mark.parametrize(
     "kwargs",
     [
@@ -132,6 +150,7 @@ def test_grid_inches_passes_figure_kwargs() -> None:
 def test_shared_ylabel_sits_labelpad_from_the_tick_labels() -> None:
     plt.rcParams["axes.labelpad"] = 3.0
     fig, axes = grid_inches(3, 1, width=3.0, height=0.8, hspace=0.2, sharex=True)
+    axes[1].set_ylim(0, 100_000)  # The widest tick labels, in neither the first nor last panel.
     label = add_shared_ylabel(fig, axes, "Shared label")
     fig.draw_without_rendering()
     ink_left = min(tight_box(ax).x0 for ax in axes)
@@ -141,6 +160,17 @@ def test_shared_ylabel_sits_labelpad_from_the_tick_labels() -> None:
     center = (min(box.y0 for box in boxes) + max(box.y1 for box in boxes)) / 2
     assert label.get_position()[1] == pytest.approx(center)
     assert label.get_rotation() == 90
+
+
+def test_shared_ylabel_is_centered_on_panels_in_a_subfigure() -> None:
+    fig = plt.figure(figsize=(4.0, 5.0))
+    lower = fig.add_subfigure(fig.add_gridspec(2, 1)[1])
+    axes = list(lower.subplots(2, 1))
+    label = add_shared_ylabel(fig, axes, "Shared label")
+    fig.draw_without_rendering()
+    extent = label.get_window_extent()
+    center = (axes[1].bbox.y0 + axes[0].bbox.y1) / 2
+    assert (extent.y0 + extent.y1) / 2 == pytest.approx(center, abs=1.0)
 
 
 def test_shared_ylabel_needs_axes() -> None:
@@ -154,11 +184,12 @@ def test_align_legends_left() -> None:
     axes[1].plot([0, 1], [0, 1], label="a much longer legend label")
     for ax in axes:
         ax.legend(loc="upper right")
-    x0 = align_legends_left(axes)
+    x0 = align_legends_left(axes, right=0.9, y=0.8)
     fig.draw_without_rendering()
-    lefts = [legend_of(ax).get_window_extent().x0 for ax in axes]
-    assert lefts[0] == pytest.approx(lefts[1], abs=0.5)
-    assert 0.0 < x0 < 1.0
+    boxes = [legend_of(ax).get_window_extent().transformed(ax.transAxes.inverted()) for ax in axes]
+    assert [box.x0 for box in boxes] == pytest.approx([x0, x0])
+    assert max(box.x1 for box in boxes) == pytest.approx(0.9)
+    assert [box.y1 for box in boxes] == pytest.approx([0.8, 0.8])
 
 
 def test_align_legends_left_without_legends() -> None:

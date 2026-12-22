@@ -93,6 +93,10 @@ tick at the end of the x-axis, and 0.35 in above fits an axes title. These are t
 `grid_inches`, apart from the title space (`top=0.35`). The GraphPadPrism style's 11 to 14 pt
 text needs 0.8 in on the left, 0.6 in below, and 0.4 in above for a title.
 
+Before Matplotlib 3.11, exponents in Arial sit too high and make labels taller. With an exponent
+in the x label or a log x-axis, leave 0.1 in more below (0.5 in, or 0.7 in in the GraphPadPrism
+style), and leave 0.45 in above a GraphPadPrism title that has an exponent.
+
 ## Fixed positions and colorbars
 
 The axes keep their position through an axes locator, so `tight_layout`, constrained layout,

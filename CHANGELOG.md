@@ -38,6 +38,15 @@ All notable changes to mplplots are recorded here. The format follows
   narrower than before.
 - `auto_ticks` leaves the angle axis of a polar plot at its full circle with its ticks in degrees,
   and sets round ticks on the radius only.
+- `legend_inches` keeps the legend at its place beside the axes in cropped files
+  (`save_figure(crop=True)`, `bbox_inches="tight"`). It was shifted right and up by the cropped
+  margins, and could be cut off or missing from the file. Uncropped files are unchanged.
+- `align_legends_left` puts the legends where it says: the widest one ends at `right`, the tops sit
+  at `y`, and the returned left edge is where the legends start. Aligned legends move left and up
+  by the legend's border pad, 2.4 pt in the Personal style and 6 pt in GraphPadPrism.
+- `add_shared_ylabel` centers the label on its panels when they are in a subfigure.
+- Figures made with `add_axes_inches` or `grid_inches` can be pickled, and a deep copy of one keeps
+  its axis lengths when it is resized.
 
 ## [0.6.0] - 2026-12-04
 

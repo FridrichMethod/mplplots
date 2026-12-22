@@ -262,12 +262,13 @@ def add_shared_ylabel(fig: Figure, axes: Sequence[Axes], text: str, **kwargs: An
     if not boxes:
         raise ValueError("add_shared_ylabel: no drawable axes to measure")
     left_px = min(box.x0 for box in boxes)
-    positions = [ax.get_position() for ax in axes]
-    y_center = 0.5 * (min(pos.y0 for pos in positions) + max(pos.y1 for pos in positions))
+    # In pixels, because ax.get_position() is a fraction of the subfigure that holds ax.
+    spans = [ax.bbox for ax in axes]
+    center_px = 0.5 * (min(span.y0 for span in spans) + max(span.y1 for span in spans))
 
     label = fig.text(
         0.0,
-        y_center,
+        center_px / fig.bbox.height,
         text,
         rotation=90,
         ha="left",
@@ -321,6 +322,7 @@ def align_legends_left(axes: Sequence[Axes], *, right: float = 0.985, y: float =
     )
     x0 = right - widest
     for ax, legend in drawable:
+        legend.borderaxespad = 0.0  # Otherwise the legend is drawn that far from its anchor.
         legend.set_loc("upper left")
         legend.set_bbox_to_anchor((x0, y), transform=ax.transAxes)
     return x0

@@ -3,6 +3,7 @@
 import math
 import os
 from collections.abc import Callable, MutableMapping
+from functools import partial
 from typing import Any, Literal
 
 import matplotlib.font_manager as fm
@@ -128,16 +129,23 @@ def add_axes_inches(
     if not (width > 0 and height > 0):
         raise ValueError(f"width and height must be positive, got {width} and {height}")
 
-    def locate(_ax: object, _renderer: object) -> Bbox:
-        """Return the axes' box in figure coordinates for the figure's current size."""
-        fig_width, fig_height = fig.get_size_inches()
-        return Bbox.from_bounds(
-            left / fig_width, bottom / fig_height, width / fig_width, height / fig_height
-        )
-
+    # Not a closure: a figure that holds one cannot be pickled, and in a deep copy of the figure
+    # the closure would still read the size of the original.
+    locate = partial(_locate_inches, fig, (left, bottom, width, height))
     ax = fig.add_axes(locate(None, None).bounds, **kwargs)
     ax.set_axes_locator(locate)
     return ax
+
+
+def _locate_inches(
+    fig: Figure, box: tuple[float, float, float, float], _ax: object, _renderer: object
+) -> Bbox:
+    """Return a (left, bottom, width, height) box in inches as fractions of fig's current size."""
+    left, bottom, width, height = box
+    fig_width, fig_height = fig.get_size_inches()
+    return Bbox.from_bounds(
+        left / fig_width, bottom / fig_height, width / fig_width, height / fig_height
+    )
 
 
 def legend_inches(
@@ -174,7 +182,9 @@ def legend_inches(
     if fig is None:
         raise ValueError("ax is not in a figure")
     options: dict[str, Any] = {"borderaxespad": 0, **kwargs}
-    return ax.legend(loc=loc, bbox_to_anchor=(x, y), bbox_transform=fig.dpi_scale_trans, **options)
+    # Measured from the figure's corner, which a cropped save moves, not from the canvas's.
+    transform = fig.transFigure + ScaledTranslation(x, y, fig.dpi_scale_trans)
+    return ax.legend(loc=loc, bbox_to_anchor=(0, 0), bbox_transform=transform, **options)
 
 
 def suptitle_inches(fig: Figure, t: str, top: float = 0.1, **kwargs: Any) -> Text:
