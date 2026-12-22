@@ -26,6 +26,10 @@ All notable changes to mplplots are recorded here. The format follows
   which Matplotlib draws as a box or, in a line with math text, as a currency sign. The message
   names each character (`U+221D`). A figure that passed `assert_figure` with such a placeholder now
   fails it.
+- `align_ylabels(axes)` gives the y labels of several panels one distance from their axes, held in
+  inches, so the labels of a column of `grid_inches` or `add_axes_inches` panels line up.
+  Matplotlib's `fig.align_ylabels` skips such panels. Labels on the left and labels on the right
+  are aligned separately, and both distances are returned.
 
 ### Changed
 

@@ -16,11 +16,11 @@ PUBLIC = (
     "BAND_ALPHA", "COLUMN_WIDTHS", "DEFAULT_STYLE", "LINE_ALPHA", "REFERENCE_LINE",
     "SCATTER_ALPHA", "SECONDARY_LINESTYLE", "STYLES", "STYLE_PATH", "ColorPair", "Issue",
     "StyleError", "StyleWarning", "add_axes_inches", "add_custom_fonts", "add_shared_ylabel",
-    "align_legends_left", "assert_figure", "auto_ticks", "box_axes", "check_figure",
-    "check_palette", "context", "contrast_ratio", "darken", "figure_size", "get_colors",
-    "grid_inches", "legend_inches", "lighten", "plot_distribution", "plot_mean_sem",
-    "prism_style", "save_figure", "set_palette", "significance_stars", "style_path",
-    "suptitle_inches", "use",
+    "align_legends_left", "align_ylabels", "assert_figure", "auto_ticks", "box_axes",
+    "check_figure", "check_palette", "context", "contrast_ratio", "darken", "figure_size",
+    "get_colors", "grid_inches", "legend_inches", "lighten", "plot_distribution",
+    "plot_mean_sem", "prism_style", "save_figure", "set_palette", "significance_stars",
+    "style_path", "suptitle_inches", "use",
 )  # fmt: skip
 PYTHON_BLOCK = re.compile(r"^```python\n(.*?)^```", re.MULTILINE | re.DOTALL)
 TOOLKIT_MODULES = (styles, colors, layout, export, plots, check)

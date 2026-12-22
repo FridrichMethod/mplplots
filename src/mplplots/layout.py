@@ -2,8 +2,8 @@
 
 Every dimension here is physical: column widths, axis lengths, margins and gaps are inches, so a
 figure keeps its proportions and its text size whatever the dpi. ``grid_inches`` lays out a grid
-of panels with :func:`~mplplots.utils.add_axes_inches`, and ``add_shared_ylabel`` and
-``align_legends_left`` finish a layout once the panels are drawn.
+of panels with :func:`~mplplots.utils.add_axes_inches`, and ``add_shared_ylabel``,
+``align_ylabels`` and ``align_legends_left`` finish a layout once the panels are drawn.
 
 The inch helpers of :mod:`mplplots.utils` (``add_axes_inches``, ``legend_inches``,
 ``suptitle_inches`` and ``LegendCorner``) are importable from here as well.
@@ -19,6 +19,7 @@ import matplotlib as mpl
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from matplotlib.text import Text
+from matplotlib.transforms import ScaledTranslation
 
 from mplplots.utils import LegendCorner, add_axes_inches, legend_inches, suptitle_inches
 
@@ -29,6 +30,7 @@ __all__ = [
     "add_axes_inches",
     "add_shared_ylabel",
     "align_legends_left",
+    "align_ylabels",
     "figure_size",
     "grid_inches",
     "legend_inches",
@@ -284,6 +286,82 @@ def add_shared_ylabel(fig: Figure, axes: Sequence[Axes], text: str, **kwargs: An
     dx_px = (left_px - pad_px) - right_px
     label.set_x(label.get_position()[0] + dx_px / (fig.get_figwidth() * fig.dpi))
     return label
+
+
+def align_ylabels(axes: Sequence[Axes]) -> tuple[float, float]:
+    """Give the y labels of ``axes`` one distance from their axes, and return it for each side.
+
+    Matplotlib puts each y label ``rcParams["axes.labelpad"]`` points beyond the tick labels of
+    its own panel, so the labels of a column of panels are ragged when the tick labels differ in
+    width. ``fig.align_ylabels`` does not help in a layout in inches: it skips axes that are not
+    in a subplot grid, such as those of ``grid_inches`` and ``add_axes_inches``. This measures
+    how far each label is anchored from the edge of its axes and moves every label out to the
+    largest of those distances, so the labels of panels that share an edge line up and none
+    moves toward its tick labels. Each label keeps its place along the axis. Labels on the left
+    and labels on the right (``ax.yaxis.set_label_position("right")``) are aligned separately.
+    To give each column of a grid its own distance, call this once per column.
+
+    The labels are measured by drawing the figure and placed with
+    ``ax.yaxis.set_label_coords``, after which Matplotlib no longer moves them when the tick
+    labels change: call this last, after the panels are populated and their ticks are final
+    (after ``auto_ticks``). The distance is held in inches from each label's own axes, so it is
+    the same for axes of any width, at any dpi and after the figure is resized. Axes that draw
+    no y label are skipped.
+
+    Args:
+        axes: The panels whose y labels to align.
+
+    Returns:
+        The distance of the labels on the left and of those on the right from their axes, in
+        inches, each NaN if no axes draws a label on that side. Added to the height of the
+        label text, it is the margin the labels need beside the axes.
+
+    Examples:
+        >>> fig, axes = grid_inches(2, 1, width=3.0, height=1.0, left=0.7)
+        >>> for ax, upper in zip(axes, [1, 100_000]):
+        ...     _ = ax.set(ylim=(0, upper), ylabel="Signal")
+        >>> left, right = align_ylabels(axes)
+    """
+    labeled = [ax for ax in axes if _draws_ylabel(ax)]
+    if not labeled:
+        return math.nan, math.nan
+    fig = _root_figure(labeled[0])
+    fig.draw_without_rendering()
+    distances: list[float] = []
+    # In fractions of the axes width, the left edge is x = 0 and the right edge x = 1; outward
+    # is the direction of x that leads away from the axes.
+    for side, edge, outward in (("left", 0.0, -1.0), ("right", 1.0, 1.0)):
+        group = [ax for ax in labeled if ax.yaxis.get_label_position() == side]
+        anchors = [_ylabel_anchor(ax) for ax in group]
+        inches = [
+            float(outward * (x - edge) * ax.bbox.width / fig.dpi)
+            for ax, (x, _) in zip(group, anchors)
+        ]
+        distance = max(inches, default=math.nan)
+        for ax, (_, y) in zip(group, anchors):
+            # An offset in inches from the edge of the axes, not a fraction of their width.
+            offset = ScaledTranslation(outward * distance, 0.0, fig.dpi_scale_trans)
+            ax.yaxis.set_label_coords(edge, y, transform=ax.transAxes + offset)
+        distances.append(distance)
+    return distances[0], distances[1]
+
+
+def _draws_ylabel(ax: Axes) -> bool:
+    """Return whether ax draws a y label: one with text, on a y-axis and axes that are shown.
+
+    Matplotlib places the label when it draws the y-axis, so the label of a hidden axis has no
+    position to measure.
+    """
+    label = ax.yaxis.label
+    shown = ax.get_visible() and ax.axison and ax.yaxis.get_visible() and label.get_visible()
+    return shown and bool(label.get_text())
+
+
+def _ylabel_anchor(ax: Axes) -> tuple[float, float]:
+    """Return where the y label of ax is anchored, as fractions of the axes width and height."""
+    label = ax.yaxis.label
+    x, y = ax.transAxes.inverted().transform(label.get_transform().transform(label.get_position()))
+    return float(x), float(y)
 
 
 def align_legends_left(axes: Sequence[Axes], *, right: float = 0.985, y: float = 0.97) -> float:

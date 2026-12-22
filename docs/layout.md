@@ -82,6 +82,13 @@ mpp.align_legends_left(axes)  # the three legends start at the same x
 - `add_shared_ylabel(fig, axes, text)` adds one y label for a stack or grid of panels, at the gap
   an ordinary `ax.set_ylabel` would leave from the leftmost tick labels. For a shared x label, use
   the bottom panel's `set_xlabel`.
+- `align_ylabels(axes)` gives the y labels of several panels one distance from their axes, so
+  the labels of a column line up when the tick labels differ in width; Matplotlib's
+  `fig.align_ylabels` skips axes placed in inches. Every label moves out to the largest distance
+  among them, labels on the left and labels on the right separately, and the two distances are
+  returned in inches (NaN for a side without labels). Call it last, after `auto_ticks`: the
+  labels no longer follow the tick labels afterward. To give each column of a grid its own
+  distance, call it once per column.
 - `align_legends_left(axes, *, right=0.985, y=0.97)` gives the legends of several panels a common
   left edge, so legends of different widths line up. Call it after the legends are drawn.
 

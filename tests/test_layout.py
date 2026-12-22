@@ -1,5 +1,6 @@
 import math
 import warnings
+from collections.abc import Callable
 
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
@@ -14,8 +15,10 @@ from mplplots import layout, utils
 from mplplots.check import check_figure
 from mplplots.layout import (
     COLUMN_WIDTHS,
+    add_axes_inches,
     add_shared_ylabel,
     align_legends_left,
+    align_ylabels,
     figure_size,
     grid_inches,
 )
@@ -43,6 +46,23 @@ def legend_of(ax: Axes) -> Legend:
     legend = ax.get_legend()
     assert legend is not None
     return legend
+
+
+def ylabel_gap(ax: Axes) -> float:
+    """Inches from the edge of ax to the drawn extent of its y label, on the label's side."""
+    extent = ax.yaxis.label.get_window_extent()
+    if ax.yaxis.get_label_position() == "left":
+        return float(ax.bbox.x0 - extent.x1) / ax.figure.dpi
+    return float(extent.x0 - ax.bbox.x1) / ax.figure.dpi
+
+
+def labeled_stack(left: float = 0.6, right: float = 0.2) -> tuple[Figure, list[Axes]]:
+    """Two stacked panels with a y label each, the upper one with the wider tick labels."""
+    fig, axes = grid_inches(2, 1, width=2.0, height=1.0, left=left, right=right)
+    axes[0].set_ylim(0, 100_000)
+    for ax in axes:
+        ax.set_ylabel("Value")
+    return fig, axes
 
 
 def test_column_widths() -> None:
@@ -213,6 +233,155 @@ def test_align_legends_left_in_a_nested_subfigure_does_not_warn() -> None:
     lefts = [legend_of(ax).get_window_extent().x0 for ax in axes]
     assert lefts[0] == pytest.approx(lefts[1], abs=0.5)
     assert 0.0 < x0 < 1.0
+
+
+def test_align_ylabels() -> None:
+    fig, axes = labeled_stack()
+    fig.draw_without_rendering()
+    before = [ylabel_gap(ax) for ax in axes]
+    assert before[0] > before[1] + 0.1  # Matplotlib keeps each label by its own tick labels.
+    left, right = align_ylabels(axes)
+    fig.draw_without_rendering()
+    assert [ylabel_gap(ax) for ax in axes] == pytest.approx([before[0], before[0]], abs=1e-6)
+    extents = [ax.yaxis.label.get_window_extent() for ax in axes]
+    assert extents[0].x0 == pytest.approx(extents[1].x0, abs=1e-6)
+    assert left == pytest.approx(before[0], abs=1e-6)
+    assert math.isnan(right)
+
+
+def test_align_ylabels_keeps_each_label_along_its_axis() -> None:
+    fig, axes = labeled_stack()
+    axes[1].set_ylabel("Value", loc="top")
+    fig.draw_without_rendering()
+    before = [ax.yaxis.label.get_window_extent() for ax in axes]
+    align_ylabels(axes)
+    fig.draw_without_rendering()
+    after = [ax.yaxis.label.get_window_extent() for ax in axes]
+    assert after[1].x1 < before[1].x1 - 10.0  # In pixels: the lower label moved out.
+    for moved, original in zip(after, before):
+        assert (moved.y0, moved.y1) == pytest.approx((original.y0, original.y1), abs=1e-6)
+    assert axes[1].yaxis.label.get_position()[1] == pytest.approx(1.0)
+
+
+def test_align_ylabels_without_labels() -> None:
+    _, axes = grid_inches(2, 1, width=1.0, height=1.0)
+    assert all(math.isnan(distance) for distance in align_ylabels(axes))
+    assert all(math.isnan(distance) for distance in align_ylabels([]))
+
+
+@pytest.mark.parametrize(
+    "hide",
+    [
+        lambda ax: ax.set_ylabel(""),
+        lambda ax: ax.yaxis.label.set_visible(False),
+        lambda ax: ax.yaxis.set_visible(False),
+        lambda ax: ax.axis("off"),
+        lambda ax: ax.set_visible(False),
+    ],
+    ids=["no text", "label hidden", "y-axis hidden", "axis off", "axes hidden"],
+)
+def test_align_ylabels_skips_a_label_that_is_not_drawn(hide: Callable[[Axes], object]) -> None:
+    fig, axes = grid_inches(3, 1, width=2.0, height=0.8)
+    axes[0].set_yticks([0, 1])  # One digit, against the three of "0.0" in the middle panel.
+    axes[2].set_ylim(0, 100_000)  # The widest tick labels, where no label is drawn.
+    for ax in axes:
+        ax.set_ylabel("Value")
+    hide(axes[2])
+    fig.draw_without_rendering()
+    widest = ylabel_gap(axes[1])
+    assert ylabel_gap(axes[0]) < widest - 0.1
+    left, _ = align_ylabels(axes)
+    fig.draw_without_rendering()
+    assert left == pytest.approx(widest, abs=1e-6)
+    assert [ylabel_gap(ax) for ax in axes[:2]] == pytest.approx([widest, widest], abs=1e-6)
+
+
+def test_align_ylabels_aligns_left_and_right_labels_separately() -> None:
+    fig, axes = labeled_stack(right=0.8)
+    twins = [ax.twinx() for ax in axes]
+    twins[0].set_yticks([0, 1])  # One digit, against the three of "0.0" in the lower panel.
+    for twin in twins:
+        twin.set_ylabel("Other")
+    fig.draw_without_rendering()
+    widest_left, widest_right = ylabel_gap(axes[0]), ylabel_gap(twins[1])
+    assert ylabel_gap(twins[0]) < widest_right - 0.1
+    left, right = align_ylabels([*axes, *twins])
+    fig.draw_without_rendering()
+    assert [ylabel_gap(ax) for ax in axes] == pytest.approx([widest_left] * 2, abs=1e-6)
+    assert [ylabel_gap(twin) for twin in twins] == pytest.approx([widest_right] * 2, abs=1e-6)
+    assert (left, right) == pytest.approx((widest_left, widest_right), abs=1e-6)
+    assert left > right + 0.1  # Each side has its own distance.
+
+
+def test_align_ylabels_gives_axes_of_different_widths_one_distance() -> None:
+    fig = plt.figure(figsize=(4.0, 3.0))
+    wide = add_axes_inches(fig, 0.8, 1.8, 3.0, 1.0)
+    narrow = add_axes_inches(fig, 0.8, 0.4, 0.75, 1.0)
+    wide.set_ylim(0, 100_000)
+    for ax in (wide, narrow):
+        ax.set_ylabel("Value")
+    left, _ = align_ylabels([wide, narrow])
+    fig.draw_without_rendering()
+    assert [ylabel_gap(wide), ylabel_gap(narrow)] == pytest.approx([left, left], abs=1e-6)
+    edges = [ax.yaxis.label.get_window_extent().x1 for ax in (wide, narrow)]
+    assert edges[0] == pytest.approx(edges[1], abs=1e-6)
+
+
+def test_align_ylabels_keeps_the_distance_at_another_dpi() -> None:
+    fig, axes = labeled_stack()
+    left, _ = align_ylabels(axes)
+    fig.set_dpi(600)  # As savefig does for a 600 dpi PNG.
+    fig.draw_without_rendering()
+    assert [ylabel_gap(ax) for ax in axes] == pytest.approx([left, left], abs=1e-6)
+
+
+def test_align_ylabels_keeps_the_distance_when_the_axes_change_width() -> None:
+    fig, axes = plt.subplots(2, 1, figsize=(4.0, 3.0))
+    axes[0].set_ylim(0, 100_000)
+    for ax in axes:
+        ax.set_ylabel("Value")
+    left, _ = align_ylabels(list(axes))
+    fig.set_size_inches(8.0, 3.0)
+    fig.draw_without_rendering()
+    assert [ylabel_gap(ax) for ax in axes] == pytest.approx([left, left], abs=1e-6)
+
+
+def test_align_ylabels_fixes_the_labels_until_it_is_called_again() -> None:
+    fig, axes = labeled_stack()
+    left, _ = align_ylabels(axes)
+    axes[0].set_ylim(0, 5)  # Narrower tick labels, which the labels no longer follow.
+    fig.draw_without_rendering()
+    assert [ylabel_gap(ax) for ax in axes] == pytest.approx([left, left], abs=1e-6)
+    assert align_ylabels(axes)[0] == pytest.approx(left, abs=1e-6)
+
+
+def test_align_ylabels_in_a_nested_subfigure_does_not_warn() -> None:
+    fig = plt.figure(figsize=(10.0, 4.0))
+    outer = fig.add_subfigure(fig.add_gridspec(1, 2)[1])
+    inner = outer.add_subfigure(outer.add_gridspec(2, 1)[0])
+    axes = [inner.add_subplot(2, 1, 1), inner.add_subplot(2, 1, 2)]
+    axes[0].set_ylim(0, 100_000)
+    for ax in axes:
+        ax.set_ylabel("Value")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        left, _ = align_ylabels(axes)
+    fig.draw_without_rendering()
+    edges = [ax.yaxis.label.get_window_extent().x1 for ax in axes]
+    assert edges[0] == pytest.approx(edges[1], abs=1e-6)
+    assert [ylabel_gap(ax) for ax in axes] == pytest.approx([left, left], abs=1e-6)
+
+
+def test_aligned_ylabels_add_no_checker_issue() -> None:
+    with context():
+        fig, axes = labeled_stack(left=0.8)
+        before = check_figure(fig)
+        align_ylabels(axes)
+        fig.draw_without_rendering()
+        assert ylabel_gap(axes[1]) == pytest.approx(ylabel_gap(axes[0]), abs=1e-6)
+        issues = check_figure(fig)
+    assert issues == before
+    assert not {issue.rule for issue in issues} & {"off-canvas", "text-overlap"}
 
 
 def test_layout_reexports_the_inch_helpers() -> None:
