@@ -20,9 +20,9 @@ python3 -I -B install_skill.py --client all
 On Windows use `python -I -B install_skill.py --client all`. Choose `--client codex` or
 `--client claude` to install just one. Each run resolves `main` once and downloads `SKILL.md`
 and `references/style-guide.md` from that commit. The installer writes ordinary files in
-`~/.codex/skills/mplplots/` and `~/.claude/skills/mplplots/`. You can remove the downloaded
-installer afterward. No clone, plotting environment or project instructions are needed to
-install the skill.
+`~/.agents/skills/mplplots/` for Codex and `~/.claude/skills/mplplots/` for Claude Code. You can
+remove the downloaded installer afterward. No clone, plotting environment or project instructions
+are needed to install the skill.
 
 Each directory contains a `.mplplots.json` receipt with the source commit and file hashes.
 An unchanged copy stays in place. A rerun repairs missing documents. The installer checks
@@ -32,8 +32,15 @@ If an update fails, rerun it after resolving the cause.
 - Exit 3 reports local edits, extra files, unmanaged directories or links. Review the named
   path and move the conflicting files or skill directory elsewhere before retrying.
 - Exit 75 reports that another installer is running. Let it finish. Its lock ends with its
-  process, so leave the empty `.mplplots-install.lock` files in `~/.codex/` and `~/.claude/`
+  process, so leave the empty `.mplplots-install.lock` files in `~/.agents/` and `~/.claude/`
   in place.
+
+Earlier versions of the installer wrote the Codex skill to `~/.codex/skills/mplplots/`. Codex
+still reads that deprecated location and would list both copies. A run for Codex removes the old
+copy once the new one is in place, and leaves the rest of `~/.codex/` alone. If the old copy has
+local edits, extra files, no valid receipt or a link on its path, the run exits 3 before it changes
+anything. If a link makes `~/.codex/skills/` the same directory as `~/.agents/skills/` or
+`~/.claude/skills/`, nothing is removed.
 
 After an interruption, run the installer again. It removes an unfinished copy and continues.
 If the interruption came while it was switching copies, it exits 3 and names the `previous`

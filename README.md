@@ -64,7 +64,7 @@ without it the styles fall back to a similar font without warnings (see
 For all projects, download [install_skill.py](https://raw.githubusercontent.com/FridrichMethod/mplplots/main/install_skill.py)
 from `main` and run `python3 -I -B install_skill.py --client all` (Windows uses `python`).
 Rerun the downloaded installer to update. It needs Git and Python 3.11+ and writes regular
-files in `~/.codex/skills/mplplots/` and `~/.claude/skills/mplplots/`. Each project still
+files in `~/.agents/skills/mplplots/` and `~/.claude/skills/mplplots/`. Each project still
 needs the Python package for plotting. For a single project, use
 `mplplots install-skill --project .`. See [installation and usage](docs/coding-agents.md).
 

@@ -4,8 +4,10 @@ import errno
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -73,7 +75,7 @@ def remote(monkeypatch: pytest.MonkeyPatch) -> dict[str, bytes]:
 def target(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("USERPROFILE", str(tmp_path))
-    return tmp_path / ".codex/skills/mplplots"
+    return tmp_path / ".agents/skills/mplplots"
 
 
 def test_snapshot_refresh_and_repair(
@@ -81,7 +83,7 @@ def test_snapshot_refresh_and_repair(
 ) -> None:
     assert installer.main() == 0
     assert not (tmp_path / ".claude").exists()
-    assert not (tmp_path / ".agents").exists()
+    assert not (tmp_path / ".codex").exists()
     assert not any(path.is_symlink() for path in tmp_path.rglob("*"))
     for name in installer.FILES:
         assert (target / name).read_bytes() == DOCUMENTS[name]
@@ -124,7 +126,7 @@ def test_local_edits_and_extra_files_stop_an_update(
     assert (target / name).read_bytes() == b"mine"
 
 
-@pytest.mark.parametrize("component", [".codex", ".codex/skills", ".codex/skills/mplplots"])
+@pytest.mark.parametrize("component", [".agents", ".agents/skills", ".agents/skills/mplplots"])
 def test_never_follows_linked_directories(tmp_path: Path, component: str) -> None:
     outside = tmp_path / "other"
     outside.mkdir()
@@ -160,8 +162,8 @@ def test_held_lock_is_busy_before_any_download_or_change(
     remote["SKILL.md"] += b"\nUpdated.\n"
     with monkeypatch.context() as patch:
         patch.setattr(installer, "download", lambda: pytest.fail("downloaded without the locks"))
-        for client in installer.CLIENTS:
-            with installer._lock(tmp_path / f".{client}/.mplplots-install.lock"):
+        for base in (".agents", ".claude"):
+            with installer._lock(tmp_path / base / ".mplplots-install.lock"):
                 before = snapshot(tmp_path)
                 assert installer.main() == 75
                 assert snapshot(tmp_path) == before
@@ -170,7 +172,7 @@ def test_held_lock_is_busy_before_any_download_or_change(
 
 
 @pytest.mark.usefixtures("remote")
-@pytest.mark.parametrize("component", [".codex", ".codex/skills"])
+@pytest.mark.parametrize("component", [".agents", ".agents/skills"])
 def test_directory_created_by_another_process_is_used(
     target: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, component: str
 ) -> None:
@@ -201,7 +203,7 @@ def test_killed_installer_does_not_block_the_next_run(target: Path, tmp_path: Pa
         assert installer.main() == 75
         process.kill()
         process.wait()
-    work = tmp_path / ".codex/.mplplots-install"
+    work = tmp_path / ".agents/.mplplots-install"
     assert work.is_dir() and not target.exists()
     assert installer.main() == 0
     assert not work.exists()
@@ -218,7 +220,7 @@ def test_killed_installer_does_not_block_the_next_run(target: Path, tmp_path: Pa
 def test_unfinished_copy_of_a_dead_run_is_removed(
     target: Path, tmp_path: Path, partial: str | None
 ) -> None:
-    work = tmp_path / ".codex/.mplplots-install"
+    work = tmp_path / ".agents/.mplplots-install"
     work.mkdir(parents=True)
     if partial == "new":
         (work / partial).mkdir()
@@ -238,7 +240,7 @@ def test_unfinished_copy_of_a_dead_run_is_removed(
 def test_other_content_of_a_dead_run_is_kept(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], name: str
 ) -> None:
-    work = tmp_path / ".codex/.mplplots-install"
+    work = tmp_path / ".agents/.mplplots-install"
     (work / "new/references").mkdir(parents=True)
     (work / "new/SKILL.md").write_text("unfinished")
     (work / name).parent.mkdir(exist_ok=True)
@@ -255,7 +257,7 @@ def test_links_in_the_directory_of_a_dead_run_are_kept(tmp_path: Path, name: str
     outside = tmp_path / "outside"
     outside.mkdir()
     (outside / "SKILL.md").write_text("mine")
-    link = tmp_path / ".codex/.mplplots-install" / name
+    link = tmp_path / ".agents/.mplplots-install" / name
     link.parent.mkdir(parents=True)
     link.symlink_to(outside)
     assert installer.main() == 3
@@ -266,7 +268,7 @@ def test_links_in_the_directory_of_a_dead_run_are_kept(tmp_path: Path, name: str
 @pytest.mark.usefixtures("remote")
 @pytest.mark.parametrize("kind", ["link", "dangling link", "directory"])
 def test_lock_must_be_a_regular_file(target: Path, tmp_path: Path, kind: str) -> None:
-    lock = tmp_path / ".codex/.mplplots-install.lock"
+    lock = tmp_path / ".agents/.mplplots-install.lock"
     lock.parent.mkdir()
     other = tmp_path / "other"
     if kind == "directory":
@@ -296,24 +298,29 @@ def test_unsupported_lock_is_an_error_and_not_busy(
     assert not target.exists()
 
 
+@pytest.mark.parametrize("undone", [True, False])
 def test_failed_switch_leaves_old_documents(
-    remote: dict[str, bytes], target: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    remote: dict[str, bytes],
+    target: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    undone: bool,
 ) -> None:
     assert installer.main() == 0
-    work = tmp_path / ".codex/.mplplots-install"
+    work = tmp_path / ".agents/.mplplots-install"
     original = Path.rename
 
     def rename(path: Path, dest: Path) -> Path:
-        if path == work / "new":
+        if path == work / "new" or (path == work / "previous" and not undone):
             raise OSError("simulated failed install")
         return original(path, dest)
 
     monkeypatch.setattr(Path, "rename", rename)
     remote["SKILL.md"] += b"\nUpdated.\n"
     assert installer.main() == 1
-    assert not work.exists()
+    assert work.exists() != undone
     for name in installer.FILES:
-        assert (target / name).read_bytes() == DOCUMENTS[name]
+        assert ((target if undone else work / "previous") / name).read_bytes() == DOCUMENTS[name]
 
 
 def test_both_clients_are_checked_before_updating_either(
@@ -342,7 +349,7 @@ def test_invalid_receipt_and_work_file_are_conflicts(
     receipt.write_text(json.dumps(state))
     remote["SKILL.md"] += b"\nUpdated.\n"
     assert installer.main() == 3
-    work = tmp_path / ".codex/.mplplots-install"
+    work = tmp_path / ".agents/.mplplots-install"
     work.write_text("mine")
     assert installer.main() == 3
     assert work.read_text() == "mine"
@@ -366,7 +373,7 @@ def test_edit_during_staging_survives_switch(
     assert (target / "SKILL.md").read_bytes() == DOCUMENTS["SKILL.md"]
 
 
-@pytest.mark.parametrize("component", [".codex", ".codex/skills"])
+@pytest.mark.parametrize("component", [".agents", ".agents/skills"])
 def test_redirected_parent_during_download_is_rejected(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, component: str
 ) -> None:
@@ -390,3 +397,174 @@ def test_redirected_parent_during_download_is_rejected(
     assert (other_work / "note").read_text() == "mine"
     assert not (elsewhere / "skills/mplplots").exists()
     assert not (elsewhere / "mplplots").exists()
+
+
+@pytest.fixture
+def old_copy(remote: dict[str, bytes], target: Path, tmp_path: Path) -> Path:
+    assert installer.main() == 0
+    old = tmp_path / ".codex/skills/mplplots"
+    old.parent.mkdir(parents=True)
+    target.rename(old)
+    shutil.rmtree(tmp_path / ".agents")
+    remote["SKILL.md"] += b"\nUpdated.\n"
+    return old
+
+
+def test_owned_copy_in_the_old_codex_location_is_removed(
+    old_copy: Path,
+    remote: dict[str, bytes],
+    target: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    for name in ("config.toml", ".mplplots-install.lock", "skills/other/SKILL.md"):
+        (tmp_path / ".codex" / name).parent.mkdir(exist_ok=True)
+        (tmp_path / ".codex" / name).write_text("mine")
+    before = snapshot(tmp_path / ".codex")
+    monkeypatch.setattr(sys, "argv", ["install_skill.py", "--client", "claude"])
+    assert installer.main() == 0
+    assert snapshot(tmp_path / ".codex") == before
+
+    monkeypatch.setattr(sys, "argv", ["install_skill.py", "--client", "codex"])
+    capsys.readouterr()
+    assert installer.main() == 0
+    assert capsys.readouterr().out.splitlines() == [
+        f"installed  {target} ({COMMIT})",
+        f"removed    {old_copy}",
+    ]
+    for name in installer.FILES:
+        assert (target / name).read_bytes() == remote[name]
+    assert snapshot(tmp_path / ".codex") == {
+        path: data for path, data in before.items() if not path.is_relative_to(old_copy)
+    }
+    assert installer.main() == 0
+    assert capsys.readouterr().out == f"unchanged  {target}\n"
+
+
+@pytest.mark.parametrize("name", [*installer.FILES, installer.RECEIPT, "my-notes.md", None])
+def test_unowned_content_in_the_old_codex_location_stops_the_run(
+    old_copy: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    name: str | None,
+) -> None:
+    if name:
+        (old_copy / name).write_bytes(b"mine")
+    else:
+        (old_copy / installer.RECEIPT).unlink()
+    before = snapshot(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["install_skill.py", "--client", "all"])
+    assert installer.main() == 3
+    assert snapshot(tmp_path) == before
+    assert str(old_copy) in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "component", ["", "skills", "skills/mplplots", "skills/mplplots/references"]
+)
+def test_links_to_a_copy_in_the_old_codex_location_stop_the_run(
+    old_copy: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str], component: str
+) -> None:
+    link = tmp_path / ".codex" / component
+    link.rename(tmp_path / "elsewhere")
+    link.symlink_to(tmp_path / "elsewhere", target_is_directory=True)
+    before = snapshot(tmp_path)
+    assert installer.main() == 3
+    assert snapshot(tmp_path) == before
+    assert (old_copy / installer.FILES[1]).read_bytes() == DOCUMENTS[installer.FILES[1]]
+    assert f"link at {link}. " in capsys.readouterr().err
+
+
+@pytest.mark.usefixtures("remote", "target")
+def test_link_to_an_empty_directory_in_the_old_codex_location_stops_the_run(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "elsewhere").mkdir()
+    link = tmp_path / ".codex/skills/mplplots"
+    link.parent.mkdir(parents=True)
+    link.symlink_to(tmp_path / "elsewhere", target_is_directory=True)
+    before = snapshot(tmp_path)
+    assert installer.main() == 3
+    assert snapshot(tmp_path) == before
+
+
+@pytest.mark.usefixtures("remote")
+def test_linked_codex_directory_without_an_old_copy_is_left_alone(
+    target: Path, tmp_path: Path
+) -> None:
+    (tmp_path / "elsewhere").mkdir()
+    (tmp_path / ".codex").symlink_to(tmp_path / "elsewhere", target_is_directory=True)
+    assert installer.main() == 0
+    assert (target / "SKILL.md").is_file()
+    assert (tmp_path / ".codex").is_symlink()
+    assert list((tmp_path / "elsewhere").iterdir()) == []
+
+
+@pytest.mark.usefixtures("remote", "target")
+@pytest.mark.parametrize("linked", list(installer.CLIENTS.values()))
+def test_old_codex_location_linked_to_a_new_one_holds_no_old_copy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, linked: str
+) -> None:
+    monkeypatch.setattr(sys, "argv", ["install_skill.py", "--client", "all"])
+    (tmp_path / linked / "skills").mkdir(parents=True)
+    (tmp_path / ".codex").mkdir()
+    (tmp_path / ".codex/skills").symlink_to(tmp_path / linked / "skills", target_is_directory=True)
+    for _ in range(2):
+        assert installer.main() == 0
+        for base in installer.CLIENTS.values():
+            for name in installer.FILES:
+                copy = tmp_path / base / "skills/mplplots" / name
+                assert copy.read_bytes() == DOCUMENTS[name]
+
+
+@pytest.mark.parametrize("removed", range(5))
+def test_rerun_finishes_an_interrupted_removal_of_the_old_codex_copy(
+    old_copy: Path,
+    remote: dict[str, bytes],
+    target: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    removed: int,
+) -> None:
+    done: list[Path] = []
+
+    def interrupted(original: Callable[..., None]) -> Callable[..., None]:
+        def step(path: Path, *args: Any, **kwargs: Any) -> None:
+            if len(done) == removed:
+                raise KeyboardInterrupt
+            done.append(path)
+            original(path, *args, **kwargs)
+
+        return step
+
+    with monkeypatch.context() as patch:
+        for name in ("unlink", "rmdir"):
+            patch.setattr(Path, name, interrupted(getattr(Path, name)))
+        with pytest.raises(KeyboardInterrupt):
+            installer.main()
+    assert old_copy.exists()
+    for name in installer.FILES:
+        assert (target / name).read_bytes() == remote[name]
+    capsys.readouterr()
+    assert installer.main() == 0
+    assert capsys.readouterr().out.splitlines() == [
+        f"unchanged  {target}",
+        f"removed    {old_copy}",
+    ]
+    assert not old_copy.exists()
+
+
+def test_edit_of_the_old_codex_copy_during_the_download_is_kept(
+    old_copy: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = installer.download
+
+    def download() -> tuple[str, dict[str, bytes]]:
+        (old_copy / "SKILL.md").write_text("mine")
+        return original()
+
+    monkeypatch.setattr(installer, "download", download)
+    assert installer.main() == 3
+    assert (old_copy / "SKILL.md").read_text() == "mine"

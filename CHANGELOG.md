@@ -8,11 +8,13 @@ All notable changes to mplplots are recorded here. The format follows
 
 ### Added
 
-- The standalone `install_skill.py` installs and updates the Personal figure skill for
-  Codex and Claude Code from a single revision of `main`. The installed files work without
-  a local checkout. The installer preserves local edits and checks for links before and
-  after the download. Its lock ends with its process, so a killed run does not block the
-  next one, which removes an unfinished copy and keeps a previous one.
+- The standalone `install_skill.py` installs and updates the Personal figure skill for Codex
+  (`~/.agents/skills/mplplots/`) and Claude Code (`~/.claude/skills/mplplots/`) from a single
+  revision of `main`. The installed files work without a local checkout. The installer preserves
+  local edits and checks for links before and after the download. Its lock ends with its process,
+  so a killed run does not block the next one, which removes an unfinished copy and keeps a
+  previous one. A run for Codex also removes the copy that an earlier installer from `main` wrote
+  to the deprecated `~/.codex/skills/mplplots/`, under the same ownership rules.
 - The package ships a `py.typed` marker, so mypy checks calls to mplplots in the projects that use
   it instead of treating every mplplots name as `Any`.
 - `check_figure` has a new error rule, `missing-glyph`: text with a character that its font lacks,

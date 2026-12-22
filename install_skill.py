@@ -35,7 +35,7 @@ REPOSITORY = "https://github.com/FridrichMethod/mplplots.git"
 RAW = "https://raw.githubusercontent.com/FridrichMethod/mplplots"
 FILES = ("SKILL.md", "references/style-guide.md")
 RECEIPT = ".mplplots.json"
-CLIENTS = ("codex", "claude")
+CLIENTS = {"codex": ".agents", "claude": ".claude"}
 TIMEOUT = 60
 
 
@@ -133,7 +133,7 @@ def _check_destination(root: Path, documents: dict[str, bytes]) -> bool:
         data = path.read_bytes()
         if hashlib.sha256(data).hexdigest() != hashes[name]:
             raise Conflict(f"local edits in {path}")
-        if data != documents[name]:
+        if data != documents.get(name):
             current = False
     return current
 
@@ -180,7 +180,7 @@ def _workspace(home: Path, client: str) -> Iterator[Path]:
     """Reserve the installer directory outside the agent's search path."""
     if not home.is_absolute() or client not in CLIENTS:
         raise ValueError("expected an absolute home and a supported client")
-    base = home / f".{client}"
+    base = home / CLIENTS[client]
     skills = base / "skills"
     for parent in (base, skills):
         if not _exists(parent, directory=True):
@@ -238,8 +238,44 @@ def _replace(work: Path, commit: str, documents: dict[str, bytes]) -> None:
     print(f"installed  {target} ({commit})")
 
 
+def _old_codex_copy(home: Path) -> Path | None:
+    """Return the copy in the deprecated Codex location, refusing local or unowned content."""
+    old = home / ".codex" / "skills" / "mplplots"
+    if not os.path.lexists(old):
+        return None
+    for base in CLIENTS.values():
+        skills = home / base / "skills"
+        # With one directory in both places, this is the current copy of that client.
+        if skills.exists() and skills.samefile(old.parent):
+            return None
+    for path in (old.parent.parent, old.parent, old):
+        _exists(path, directory=True)
+    # An interrupted removal may leave an empty directory.
+    if any(old.iterdir()):
+        _check_destination(old, {})
+    return old
+
+
+def _remove_old_codex_copy(home: Path) -> None:
+    """Remove the old copy, which Codex would list beside the new one."""
+    old = _old_codex_copy(home)
+    if old is None:
+        return
+    # The receipt is the last file to go, so that a rerun can finish an interrupted removal.
+    for name in FILES:
+        (old / name).unlink(missing_ok=True)
+    if (old / "references").exists():
+        (old / "references").rmdir()
+    (old / RECEIPT).unlink(missing_ok=True)
+    old.rmdir()
+    print(f"removed    {old}")
+
+
 def install(home: Path, clients: tuple[str, ...]) -> None:
     """Check all selected destinations before changing any installed skill."""
+    if "codex" in clients:
+        # Before the lock, because taking it creates ~/.agents.
+        _old_codex_copy(home)
     with ExitStack() as stack:
         workspaces = [stack.enter_context(_workspace(home, client)) for client in clients]
         commit, documents = download()
@@ -252,6 +288,8 @@ def install(home: Path, clients: tuple[str, ...]) -> None:
                 pending.append(work)
         for work in pending:
             _replace(work, commit, documents)
+        if "codex" in clients:
+            _remove_old_codex_copy(home)
 
 
 def main() -> int:
@@ -260,7 +298,7 @@ def main() -> int:
     parser.add_argument("--client", choices=(*CLIENTS, "all"), default="all")
     args = parser.parse_args()
     try:
-        install(Path.home(), CLIENTS if args.client == "all" else (args.client,))
+        install(Path.home(), tuple(CLIENTS) if args.client == "all" else (args.client,))
     except Busy as error:
         print(f"mplplots: {error}", file=sys.stderr)
         return 75
