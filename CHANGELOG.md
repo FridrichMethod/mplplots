@@ -90,6 +90,8 @@ All notable changes to mplplots are recorded here. The format follows
   from its parent.
 - `check_figure` no longer raises `TypeError` for a line whose marker is a list or array of
   vertices.
+- `mplplots install-skill` reports a project or skill directory that it may not search in one line
+  with the path, instead of a `PermissionError` traceback.
 - The type annotation of `set_palette` accepts RGB and RGBA tuples, such as those of
   `seaborn.color_palette`, as the function already did at run time.
 - The style guide's annotation for Cohen's d prints an apostrophe instead of a raised prime, and

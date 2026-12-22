@@ -242,6 +242,27 @@ def test_a_file_as_project_fails(tmp_path: Path) -> None:
     assert project.read_text(encoding="utf-8") == "not a directory\n"
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32" or os.geteuid() == 0, reason="needs a directory it may not search"
+)
+@pytest.mark.parametrize("extra", [(), ("--check",)])
+@pytest.mark.parametrize("locked", [".", "project/.claude"])
+def test_a_directory_without_search_permission_fails_with_its_path(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], locked: str, extra: tuple[str, ...]
+) -> None:
+    project = tmp_path / "project"
+    (project / ".claude").mkdir(parents=True)
+    (tmp_path / locked).chmod(0)
+    try:
+        assert install(project, *extra) == 1
+    finally:
+        (tmp_path / locked).chmod(0o700)
+    captured = capsys.readouterr()
+    path = project if locked == "." else CLAUDE / "SKILL.md"
+    assert str(path) in captured.out + captured.err
+    assert [item.name for item in project.rglob("*")] == [".claude"]
+
+
 def test_unknown_client_is_a_usage_error(tmp_path: Path) -> None:
     with pytest.raises(SystemExit) as exit_info:
         install(tmp_path, "--client", "vim")
