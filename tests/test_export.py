@@ -21,7 +21,7 @@ def test_formats() -> None:
 
 
 def test_writes_every_format_and_creates_directories(tmp_path: Path) -> None:
-    paths = save_figure(make_figure(), tmp_path / "out" / "fig01")
+    paths = save_figure(make_figure(), tmp_path / "out" / "figures" / "fig01")
     assert [path.name for path in paths] == ["fig01.png", "fig01.pdf", "fig01.svg"]
     assert all(path.is_file() for path in paths)
 
@@ -77,8 +77,11 @@ def test_dpi_defaults_to_rcparams(tmp_path: Path) -> None:
     assert plt.imread(png).shape[:2] == (400, 600)
 
 
-def test_output_is_deterministic(tmp_path: Path) -> None:
+def test_output_is_deterministic(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Matplotlib dates a file by this variable when it is set, so the saves are a day apart.
+    monkeypatch.setenv("SOURCE_DATE_EPOCH", "0")
     first = save_figure(make_figure(), tmp_path / "a")
+    monkeypatch.setenv("SOURCE_DATE_EPOCH", "86400")
     second = save_figure(make_figure(), tmp_path / "b")
     for one, two in zip(first, second, strict=True):
         assert one.read_bytes() == two.read_bytes(), one.suffix
@@ -97,7 +100,7 @@ def test_svg_text_is_paths_unless_editable(tmp_path: Path) -> None:
     (text_svg,) = save_figure(
         make_figure(), tmp_path / "text", formats=["svg"], editable_svg_text=True
     )
-    assert "Label text" in text_svg.read_text()
+    assert "<text" in text_svg.read_text()
 
 
 def test_save_settings_do_not_leak_into_rcparams(tmp_path: Path) -> None:
@@ -147,11 +150,12 @@ def test_no_caption_file_without_a_caption(tmp_path: Path, caption: str | None) 
 
 
 def test_closes_the_figure_unless_told_not_to(tmp_path: Path) -> None:
-    fig = make_figure()
+    fig, other = make_figure(), make_figure()
     save_figure(fig, tmp_path / "a", formats=["png"], close=False)
     assert plt.fignum_exists(fig.number)
     save_figure(fig, tmp_path / "b", formats=["png"])
     assert not plt.fignum_exists(fig.number)
+    assert plt.fignum_exists(other.number)
 
 
 @pytest.mark.parametrize("formats", [[], ["png", "xyz"]])
