@@ -24,6 +24,7 @@ from matplotlib.image import AxesImage
 from matplotlib.legend import Legend
 from matplotlib.lines import Line2D
 from matplotlib.markers import CARETDOWNBASE
+from matplotlib.mathtext import MathTextParser
 from matplotlib.offsetbox import AnchoredText, AnnotationBbox, TextArea
 from matplotlib.patches import ConnectionPatch, FancyArrowPatch, Patch
 from matplotlib.text import Annotation, Text
@@ -293,6 +294,140 @@ def test_missing_math_characters_are_found_with_matplotlibs_log_silenced(
     monkeypatch.setitem(vars(logger), "warning", quiet)
     assert found(fig, "missing-glyph")
     assert vars(logger)["warning"] is quiet
+
+
+# A style whose text and math are in fonts that Matplotlib bundles, so that the tests of the
+# letters of math text do not depend on the machine. DejaVu Sans Mono lacks the letters of "\ell"
+# (U+2113), "\Re" and "\beth" and the symbols of "\wp" and "\parallel".
+MONO_STYLE = """\
+font.family: sans-serif
+font.sans-serif: DejaVu Sans Mono
+font.cursive: DejaVu Serif
+mathtext.fontset: custom
+mathtext.rm: sans
+mathtext.it: sans:italic
+mathtext.bf: sans:bold
+mathtext.cal: cursive
+"""
+
+
+@pytest.fixture
+def mono(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Figure:
+    """A 3 x 2 in figure under a style that sets text and math in DejaVu Sans Mono."""
+    style = tmp_path / "Mono.mplstyle"
+    style.write_text(MONO_STYLE)
+    monkeypatch.setattr(check, "style_path", lambda _name: style)
+    plt.style.use(style)
+    return plt.figure(figsize=(3.0, 2.0))
+
+
+def test_a_math_letter_from_another_font_is_named_at_every_check(mono: Figure) -> None:
+    mono.text(0.5, 0.5, r"Length $\ell/\ell_0$")
+    for _ in range(2):  # Matplotlib caches the layout of a math text and logs about it once.
+        (issue,) = found(mono, "font-family")
+        assert issue.severity == "error"
+        assert issue.message == (
+            "figure text 'Length $\\\\ell/\\\\ell_0$': draws '\\ell' in 'Computer Modern', which is"
+            " not in the style's font.sans-serif list; write a form of the letter that the style's"
+            " font has, such as '\\varphi' for '\\phi'"
+        )
+
+
+def test_math_letters_from_other_fonts_are_named_once_with_their_fonts(mono: Figure) -> None:
+    mono.text(0.5, 0.5, r"$\ell$ and $\Re$" + "\n" + r"$\beth + \ell$")
+    (issue,) = found(mono, "font-family")
+    assert issue.message.split(": ", 1)[1].startswith(
+        "draws '\\ell', '\\Re' in 'Computer Modern' and '\\beth' in 'STIXGeneral', which are not in"
+    )
+
+
+def test_a_math_letter_written_as_a_character_is_named_with_its_code(mono: Figure) -> None:
+    mono.text(0.5, 0.5, "$\u2113$")
+    (issue,) = found(mono, "font-family")
+    assert "draws '\u2113' (U+2113) in 'STIXGeneral', which is not in" in issue.message
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        r"$\alpha x$",  # Letters that the font has.
+        r"$a \wp b \parallel c$",  # Symbols that are no letters, from Computer Modern and STIX.
+        r"$\mathbb{R}$ and $\mathfrak{g}$",  # Letters that the font has, in other alphabets.
+        r"$\mathcal{L}$ and $\mathtt{x}$",  # The fonts that the style names for them.
+        r"cost \$5 \ell",  # No math text.
+    ],
+)
+def test_math_text_without_a_letter_that_the_font_lacks_passes(mono: Figure, text: str) -> None:
+    mono.text(0.5, 0.5, text)
+    assert not found(mono, "font-family")
+
+
+def test_a_math_letter_that_no_font_has_is_a_missing_glyph_only(mono: Figure) -> None:
+    mono.text(0.5, 0.5, "$\u4e2d$")
+    assert rules(check_figure(mono)) & {"font-family", "missing-glyph"} == {"missing-glyph"}
+
+
+def test_only_math_that_matplotlib_sets_is_checked_for_its_letters(mono: Figure) -> None:
+    text = mono.text(0.5, 0.5, r"$\ell$", parse_math=False)
+    assert not found(mono, "font-family")
+    text.set_parse_math(True)
+    assert found(mono, "font-family")
+    expected = SimpleNamespace(font_list=("DejaVu Sans Mono",))
+    scene = check._Scene(texts=[check._Text(text, "figure", "text")])
+    context: Any = SimpleNamespace(scene=scene, expected=expected)
+    assert list(check._check_font_family(context))
+    text.set_usetex(True)  # Drawing it, as check_figure does, would need LaTeX.
+    assert not list(check._check_font_family(context))
+
+
+@pytest.mark.parametrize("style", mplplots.STYLES)
+def test_phi_is_reported_where_math_text_takes_it_from_computer_modern(style: str) -> None:
+    # Arial has no U+03D5, the letter of "\phi"; DejaVu Sans, which the styles end on, has it.
+    mplplots.use(style)
+    fig = plt.figure(figsize=(3.0, 2.0))
+    label = fig.text(0.5, 0.5, r"Flux $\phi/\phi_0$")
+    drawn = MathTextParser("path").parse(r"$\phi$", 72, label.get_fontproperties()).glyphs[0][0]
+    issues = found(fig, "font-family", style=style)
+    assert len(issues) == (drawn.family_name == "cmmi10")
+    assert all("draws '\\phi' in 'Computer Modern', which is" in i.message for i in issues)
+    label.set_text(r"Flux $\varphi/\varphi_0$")
+    assert not found(fig, "font-family", style=style)
+
+
+def test_the_font_family_rule_does_not_repeat_what_matplotlib_says(
+    mono: Figure, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO, logger="matplotlib.mathtext")
+    # Matplotlib notes the letter that it substitutes and warns about the character without a
+    # glyph, each time it parses the line.
+    mono.text(0.5, 0.5, "$\\ell$ \u4e2d")
+
+    def said(ignore: tuple[str, ...]) -> list[str]:
+        """Return the log entries of a second check, whose layouts are cached."""
+        caplog.clear()
+        check_figure(mono, ignore=ignore)
+        return caplog.messages
+
+    said(())
+    assert found(mono, "font-family")
+    assert said(()) == said(("font-family",))
+
+
+def test_math_letters_are_found_with_matplotlibs_log_silenced(
+    mono: Figure, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    logger = logging.getLogger("matplotlib.mathtext")
+    monkeypatch.setattr(logger, "disabled", True)
+    mono.text(0.5, 0.5, r"$\ell$")
+    assert found(mono, "font-family")
+    assert not {"info", "warning"} & vars(logger).keys()
+
+    def quiet(*_: object, **__: object) -> None:
+        """Log nothing."""
+
+    monkeypatch.setitem(vars(logger), "info", quiet)
+    assert found(mono, "font-family")
+    assert vars(logger)["info"] is quiet
 
 
 def test_allow_font_sizes(clean: tuple[Figure, Axes]) -> None:
@@ -713,6 +848,36 @@ def test_titles_and_anchored_text_can_be_panel_letters(clean: tuple[Figure, Axes
     assert any(message.startswith("axes 0 text 'C': ") for message in messages)
 
 
+def test_a_single_letter_at_a_point_in_data_coordinates_names_the_point(
+    clean: tuple[Figure, Axes],
+) -> None:
+    fig, ax = clean
+    ax.text(0.5, 0.5, "K")
+    ax.annotate("A", (0.2, 0.2))
+    ax.annotate("M", (0.4, 0.4), xytext=(3, 3), textcoords="offset points")
+    ax.annotate("N", (0.6, 0.6), xytext=(0.1, 0.8), textcoords="axes fraction")
+    ax.annotate("(t)", (0.8, 0.2), xycoords=ax.transData)
+    assert not found(fig, "panel-letter")
+
+
+def test_a_single_letter_placed_on_the_axes_or_the_figure_is_a_panel_letter(
+    clean: tuple[Figure, Axes],
+) -> None:
+    fig, ax = clean
+    ax.text(0.05, 0.9, "a", transform=ax.transAxes)
+    ax.text(0.5, 1.02, "b", transform=ax.get_xaxis_transform())  # x in data, y in axes coordinates
+    ax.annotate("c", (0.0, 1.0), xycoords="axes fraction")
+    ax.annotate("d", (0.5, 1.05), xycoords=("data", "axes fraction"))
+    fig.text(0.02, 0.92, "e")
+    assert subjects(fig, "panel-letter") == {
+        "axes 0 text 'a'",
+        "axes 0 text 'b'",
+        "axes 0 annotation 'c'",
+        "axes 0 annotation 'd'",
+        "figure text 'e'",
+    }
+
+
 def test_the_texts_of_every_kind_of_axes_are_checked(clean: tuple[Figure, Axes]) -> None:
     fig, ax = clean
     ax.set_title("Right", loc="right", fontsize=10)
@@ -960,6 +1125,46 @@ def test_marks_that_show_no_default_color_pass(clean: tuple[Figure, Axes]) -> No
     ax.scatter([0, 1], [0, 1], c=[0.0, 1.0], cmap="tab10")  # Color-mapped.
     ax.plot([0, 1], [0.2, 0.2], color="C0", visible=False)
     assert not found(fig, "default-color")
+
+
+def test_a_line_that_joins_no_points_does_not_show_its_color(clean: tuple[Figure, Axes]) -> None:
+    fig, ax = clean
+    hollow: dict[str, Any] = {"marker": "o", "markerfacecolor": "white", "markeredgecolor": "black"}
+    ax.plot([0.5], [0.5], **hollow)  # A point alone draws only its marker.
+    ax.plot([0.0, 0.5, 1.0], [0.2, np.nan, 0.4], **hollow)  # So does a point between gaps.
+    masked = np.ma.masked_array([0.6, 0.7, 0.8], mask=[False, True, False])
+    ax.plot([0.0, 0.5, 1.0], masked, **hollow)
+    ax.add_line(Line2D([], [], color="C0"))
+    assert not found(fig, "default-color")
+    ax.plot([0.0, 1.0], [0.3, 0.3], label="pair", **hollow)
+    ax.plot([0.0, np.nan, 0.5, 1.0], [0.9, 0.9, 0.9, 0.9], label="after a gap", **hollow)
+    assert subjects(fig, "default-color") == {
+        "axes 0 Line2D 'pair'",
+        "axes 0 Line2D 'after a gap'",
+    }
+
+
+@pytest.mark.parametrize(
+    "x",
+    [["first", "second"], np.array(["2024-01-01", "2024-01-02"], dtype="datetime64[D]")],
+    ids=["strings", "dates"],
+)
+def test_the_points_of_a_line_with_units_are_counted_as_they_are_drawn(x: Any) -> None:
+    mplplots.use()  # The style's markers are black.
+    fig, (ax,) = mplplots.grid_inches(width=2.0, height=2.0)
+    ax.plot(x[:1], [1.0], marker="o")
+    assert not found(fig, "default-color")
+    ax.plot(x, [1.0, 2.0], marker="o")
+    assert subjects(fig, "default-color") == {"axes 0 Line2D"}
+
+
+def test_the_legend_key_of_a_point_alone_shows_the_color_of_its_line(
+    clean: tuple[Figure, Axes],
+) -> None:
+    fig, ax = clean
+    ax.plot([0.5], [0.5], marker="o", label="point")
+    ax.legend()  # The key draws the line through its marker, which the plot does not.
+    assert subjects(fig, "default-color") == {"axes 0 legend 'series', 'point' key"}
 
 
 def test_marker_parts_that_are_not_drawn_have_no_color() -> None:
@@ -1595,6 +1800,20 @@ def test_axes_whose_tick_labels_name_items_may_end_between_ticks() -> None:
         ax.set_xlim(-0.6, 1.6)
         ax.set_ylim(0.0, 2.0)
     assert not found(fig, "axis-ends")
+
+
+def test_item_labels_hidden_with_tick_params_still_name_items() -> None:
+    mplplots.use()
+    fig, (hidden, emptied) = mplplots.grid_inches(1, 2, width=1.5, height=1.5)
+    for ax in (hidden, emptied):
+        ax.barh([0, 1, 2], [1.0, 2.0, 3.0], color="#c7e9c0")
+        ax.set_xlim(0.0, 3.0)
+    hidden.set_yticks([0, 1, 2], ["a", "b", "c"])
+    hidden.tick_params(labelleft=False)
+    emptied.set_yticks([0, 1, 2], [])  # An empty list leaves an axis of numbers without labels.
+    for ax in (hidden, emptied):
+        ax.set_ylim(-0.5, 2.5)
+    assert subjects(fig, "axis-ends") == {"axes 1 y axis"}
 
 
 def test_an_axis_that_draws_no_major_tick_has_no_end_to_check(clean: tuple[Figure, Axes]) -> None:

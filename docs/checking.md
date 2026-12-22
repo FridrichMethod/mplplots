@@ -53,7 +53,7 @@ GraphPadPrism style bold text at 11, 12, or 14 pt.
 | --- | --- | --- |
 | `font-size` | error | Text whose size is neither one of the style's text sizes nor in `allow_font_sizes` |
 | `font-weight` | error | Text whose weight is neither one of the style's weights nor in `allow_font_weights` |
-| `font-family` | error | Text that resolves to a font outside the style's `font.sans-serif` list |
+| `font-family` | error | Text that resolves to a font outside the style's `font.sans-serif` list, or math text with a letter that the style's font lacks, such as `$\phi$` in Arial, which Matplotlib takes from Computer Modern or STIX; write a form of the letter that the font has, such as `$\varphi$`. Symbols and operators taken from those fonts are not reported, and math set by TeX is not checked |
 | `font-fallback` | warning | Text that renders in a fallback, because the style's first-choice font is not installed or the style is not applied when the figure is checked (once per figure) |
 | `script-glyph` | error | Text with a precomposed superscript or subscript character, such as U+00B2; write `$^2$` |
 | `missing-glyph` | error | Text with a character that its font lacks, such as U+2011 or U+221D in Arial, which Matplotlib draws as a box or, in a line with math text, as a currency sign; write a symbol as math text, such as `$\propto$`, or use another character. Text set by TeX is not checked |
@@ -61,12 +61,12 @@ GraphPadPrism style bold text at 11, 12, or 14 pt.
 | `spine-width` | error | A visible spine whose width differs from the style's `axes.linewidth`, or a colorbar outline whose width differs from the minor tick width |
 | `open-spines` | warning | A visible top or right spine where the style hides it |
 | `legend-frame` | error | A legend with a frame when the style has none |
-| `axis-ends` | warning | An axis of numbers, other than a colorbar's, that starts or ends between major ticks; an axis whose tick labels are names is not checked |
+| `axis-ends` | warning | An axis of numbers, other than a colorbar's, that starts or ends between major ticks; an axis whose tick labels are names is not checked. Hide the labels of an axis of items with `tick_params` (`labelleft=False`), not with an empty list of labels, which leaves an axis of numbers |
 | `layout-engine` | error | A figure with a layout engine (tight or constrained) |
 | `round-inches` | warning | A figure size, or an axes position or size, off the 0.05 in grid; a secondary axis takes its place from its parent and is not checked |
 | `off-canvas` | error | Text or a legend that extends beyond the canvas, which an uncropped file cuts off |
 | `text-overlap` | warning | Texts whose drawn boxes overlap each other, and upright tick labels on one line less than 1 pt apart (labels of one character may touch); a text at an angle other than a multiple of 90 degrees is not compared |
-| `panel-letter` | warning | Text other than a tick label that is a single letter, such as `a`, `B`, or `(c)` |
+| `panel-letter` | warning | Text other than a tick label that is a single letter, such as `a`, `B`, or `(c)`; a text or annotation placed at a point in data coordinates names that point and is not reported |
 | `default-color` | warning | A line, patch, collection, text box, or annotation arrow in one of Matplotlib's ten default-cycle colors, or a legend key in one that no plotted mark has, such as a proxy made without a color (once per legend). Color-mapped marks and legend keys in the colors of their maps are not reported |
 
 The other rules of the style guide are judgment, such as what a color means or whether a legend

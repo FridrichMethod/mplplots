@@ -51,7 +51,9 @@ Arial-compatible clone or DejaVu Sans. `mpp.add_custom_fonts(path)` registers fo
   write a symbol as math text (`r"$\propto$"`) and a hyphen as the ASCII `-`.
 - **T4.** Variables and formulas are math text (`"$x$"`, `r"$\sin(x)$"`). Upright words inside
   math use `\mathrm{}`. The style sets math in the text font: variables in italic, function
-  names, numbers and operators upright.
+  names, numbers and operators upright. Arial has no `\phi`, `\vartheta`, `\varrho` or `\varpi`,
+  and Matplotlib draws them in a serif font: write `\varphi`, `\theta`, `\rho` and `\pi`, which
+  Arial has.
 - **T5.** Exponents and subscripts are math text (`"\u00c5$^2$"`, `"kJ mol$^{-1}$"`), never
   precomposed characters such as U+00B2. A precomposed glyph has the font's fixed size and
   baseline, so it does not match a real superscript; Arial also lacks a superscript minus.
@@ -133,7 +135,8 @@ ax.set_ylabel("Area (\u00c5\u00b2)")  # a precomposed superscript two (T5)
   `mpp.auto_ticks(ax, left=1, right=129)`, which keeps them. The checker cannot tell such an
   axis from a continuous one, so its figure passes `ignore={"axis-ends"}`, with that reason. A
   categorical axis, whose tick labels are names, runs from its first item to its last as well,
-  and the checker skips it.
+  and the checker skips it. A panel that leaves the names to its neighbor hides them with
+  `ax.tick_params(labelleft=False)`: an empty list of labels makes it an axis of numbers.
 
 ```python
 rng = np.random.default_rng(0)
@@ -381,7 +384,7 @@ bold callout that a figure emphasizes on purpose) only with the reason in a comm
 | --- | --- | --- |
 | `font-size` | error | T1 |
 | `font-weight` | error | T1 |
-| `font-family` | error | T1 |
+| `font-family` | error | T1, T4 (a letter of math text that Arial lacks is drawn in another font) |
 | `font-fallback` | warning | T1 (Arial is not installed, or the style is no longer applied and text renders in another font; reported once per figure) |
 | `script-glyph` | error | T5 |
 | `missing-glyph` | error | T3 (a character that the font lacks is drawn as a box or a currency sign) |
@@ -394,7 +397,7 @@ bold callout that a figure emphasizes on purpose) only with the reason in a comm
 | `round-inches` | warning | S2, S3 (an exact derived size is a stated exception) |
 | `off-canvas` | error | S5, X1 (an uncropped file cuts off what lies outside) |
 | `text-overlap` | warning | S8 (upright tick labels on one line need a gap of 1 pt; texts at an angle other than a quarter turn are not compared) |
-| `panel-letter` | warning | S6 |
+| `panel-letter` | warning | S6 (a single letter placed at a point in data coordinates names the point and is skipped) |
 | `default-color` | warning | C1, L8 (a legend proxy made without a color) |
 
 The other rules are judgment: what a color means, which interval a panel shows, whether a

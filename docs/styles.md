@@ -259,3 +259,8 @@ font list. If you install Arial system-wide after Matplotlib has already run, de
 Write variables and formulas in labels, titles, and legends as math text, so they are set in
 italic like an equation: `ax.set_xlabel("$x$")` and `label=r"$\sin(x)$"`, not `"x"` and `"sin(x)"`.
 Math text uses Matplotlib's built-in TeX parser, so it needs no LaTeX installation.
+Arial lacks a few letters of math text, among them `\phi`, `\vartheta`, `\varrho`, and `\varpi`.
+Matplotlib takes them from Computer Modern or STIX, serif fonts that stand out beside Arial, and
+[`check_figure`](checking.md) reports them as `font-family`: write `\varphi`, `\theta`, `\rho`,
+and `\pi`, which Arial has. Operators that Arial lacks, such as `\propto` and `\cdot`, come from
+the same fonts and are not reported.

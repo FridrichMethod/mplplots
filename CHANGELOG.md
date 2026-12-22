@@ -51,6 +51,10 @@ All notable changes to mplplots are recorded here. The format follows
   - `default-color` covers the boxes and arrows of texts, annotations and annotation boxes. It also
     reports a legend, once, for a key in a default-cycle color that no plotted mark has, such as a
     proxy made without a color; keys in the colors of a color-mapped scatter or image are fine.
+  - `font-family` reports a letter of math text that the style's font lacks, which Matplotlib
+    takes from Computer Modern or STIX: `$\phi$`, `$\vartheta$`, `$\varrho$` and `$\varpi$` with
+    Arial, which has `$\varphi$`, `$\theta$`, `$\rho$` and `$\pi$`. Symbols and operators from
+    those fonts, such as `$\propto$`, are not reported.
   - `script-glyph` covers the superscript and subscript letters U+1D2C to U+1D6A and U+2C7C.
   - The text rules cover the label of a quiver key.
   - `off-canvas` and `text-overlap` measure flat text on 3D axes (`ax.text2D`, annotations,
@@ -97,6 +101,12 @@ All notable changes to mplplots are recorded here. The format follows
   and connectors and of stroke-only markers such as error bar caps; and the edge color of a marker
   whose edge width is 0. `round-inches` no longer reports a secondary axis, which takes its place
   from its parent.
+- `default-color` no longer reports the color of a line that joins no two points, such as one
+  point drawn with a marker. If the line has a legend key, which does draw the line, the legend is
+  reported in its place.
+- `panel-letter` no longer reports a single letter at a point in data coordinates: a point name
+  written with `ax.text` or `ax.annotate`, a pie wedge label, a bar label. A panel letter placed
+  in data coordinates is no longer found.
 - `check_figure` no longer raises `TypeError` for a line whose marker is a list or array of
   vertices.
 - `mplplots install-skill` reports a project or skill directory that it may not search in one line
@@ -113,6 +123,9 @@ All notable changes to mplplots are recorded here. The format follows
   figure is drawn or saved. It also notes the math symbols that the GraphPadPrism style draws as a
   currency sign, the black error-bar caps of the Personal style before Matplotlib 3.10.5, and the
   exponents that sit too high and subscripts that sit too low before Matplotlib 3.11.
+- `docs/checking.md` and the style guide say how to hide the names of an axis of items: with
+  `ax.tick_params(labelleft=False)`. An empty list of labels leaves an axis of numbers, which
+  `axis-ends` then checks.
 - `docs/colors.md` says that `get_colors` needs `start=0, end=1` for all colors of a qualitative
   colormap, and that seaborn needs a palette as a list for a numeric `hue` and for the `cmap` of a
   heatmap.

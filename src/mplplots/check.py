@@ -16,6 +16,7 @@ from __future__ import annotations
 import logging
 import math
 import re
+import unicodedata
 import warnings
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
@@ -35,14 +36,14 @@ from matplotlib.layout_engine import PlaceHolderLayoutEngine
 from matplotlib.legend import Legend
 from matplotlib.lines import Line2D
 from matplotlib.markers import CARETLEFT, MarkerStyle
-from matplotlib.mathtext import MathTextParser
+from matplotlib.mathtext import MathTextParser, get_unicode_index
 from matplotlib.patches import FancyArrowPatch, Patch
 from matplotlib.quiver import QuiverKey
 from matplotlib.spines import Spine
 from matplotlib.table import Table
 from matplotlib.text import Annotation, Text
 from matplotlib.textpath import text_to_path
-from matplotlib.transforms import Bbox, BboxBase
+from matplotlib.transforms import Bbox, BboxBase, Transform
 
 from mplplots.styles import DEFAULT_STYLE, style_path
 from mplplots.utils import names_items
@@ -99,7 +100,12 @@ _RULE_TABLE: tuple[tuple[str, Severity, str], ...] = (
         "error",
         "Text whose weight is neither one of the weights the style sets nor an allowed weight.",
     ),
-    ("font-family", "error", "Text that resolves to a font outside the style's font.sans-serif."),
+    (
+        "font-family",
+        "error",
+        "Text that resolves to a font outside the style's font.sans-serif, or whose math text takes"
+        " a letter that the style's font lacks from another font.",
+    ),
     (
         "font-fallback",
         "warning",
@@ -138,7 +144,8 @@ _RULE_TABLE: tuple[tuple[str, Severity, str], ...] = (
     (
         "panel-letter",
         "warning",
-        "Text other than a tick label that is a single letter: a, B, (c).",
+        "Text other than a tick label that is a single letter (a, B, (c)), unless it is placed at"
+        " a point in data coordinates.",
     ),
     (
         "default-color",
@@ -200,6 +207,9 @@ _MARKED_CHARACTER = re.compile(".[\u0300-\u036f]*")
 # this code, the currency sign, in its place.
 _DUMMY_SYMBOL = re.compile(r"\[U\+([0-9a-f]+)\], substituting with a dummy symbol")
 _DUMMY_CODE = 0xA4
+# What Matplotlib logs of a symbol that the fonts of math text lack and that it takes from the fonts
+# it falls back on, Computer Modern and STIX: the symbol as it is written, and the font.
+_SUBSTITUTED_SYMBOL = re.compile(r"Substituting symbol (\S+) from (.+)")
 # A character, also as math text: "A", "$x$", "$\alpha$".
 _ONE_CHARACTER = re.compile(r".|\$(?:.|\\[A-Za-z]+)\$")
 _PANEL_LETTER = re.compile(r"[A-Za-z]|\([A-Za-z]\)")
@@ -650,16 +660,107 @@ def _family(text: Text) -> str:
     return font_manager.get_font(font_manager.findfont(text.get_fontproperties())).family_name
 
 
+def _substituted_letters(math: str, prop: FontProperties) -> dict[str, str]:
+    """Return the letters of math text that Matplotlib takes from the fonts it falls back on.
+
+    Returns:
+        The font that each letter is drawn in, by the letter as it is written: a command or a
+        character. A letter that no font has is drawn as a dummy and is not among them.
+    """
+    # A parser logs a line only once, as it caches its results, so a new one parses it. The draw
+    # has logged the warnings already.
+    with (
+        _logged_warnings("matplotlib.mathtext") as warned,
+        _logged_warnings("matplotlib.mathtext", "info") as notes,
+    ):
+        MathTextParser("path").parse(math, 72, prop)
+    dummies = {int(code, 16) for message in warned for code in _DUMMY_SYMBOL.findall(message)}
+    letters: dict[str, str] = {}
+    for note in notes:
+        match = _SUBSTITUTED_SYMBOL.fullmatch(note)
+        if match is None:
+            continue
+        symbol, family = match.groups()
+        try:
+            code = get_unicode_index(symbol)
+        except ValueError:  # A part of a symbol that Matplotlib names itself, as of a root sign.
+            continue
+        if unicodedata.category(chr(code)).startswith("L") and code not in dummies:
+            letters[symbol] = family
+    return letters
+
+
+def _borrowed_letters(line: str, prop: FontProperties, allowed: Collection[str]) -> dict[str, str]:
+    r"""Return the letters of a line with math that are drawn in a font outside a style's list.
+
+    Math text takes a symbol that its fonts lack from Computer Modern or STIX. A letter from them
+    stands beside the letters of the style's font; an operator does not count, since no font of a
+    style has most of them. Neither does a letter that the fonts have and that is taken in another
+    alphabet, as in ``$\mathbb{R}$``, nor a glyph of the fonts that the style itself names for
+    ``\mathcal`` and ``\mathtt``, which is no substitution.
+
+    Args:
+        line: The line, which holds math text.
+        prop: The font of its text.
+        allowed: The families of the style's list, in lower case.
+
+    Returns:
+        The font of each such letter, by the letter as it is written: a command or a character.
+    """
+    with _logged_warnings("matplotlib.mathtext"):
+        glyphs = text_to_path.mathtext_parser.parse(line, 72, prop).glyphs
+    if all(glyph[0].family_name.lower() in allowed for glyph in glyphs):
+        return {}
+    letters = {
+        symbol: family
+        for symbol, family in _substituted_letters(line, prop).items()
+        if family.lower() not in allowed
+    }
+    if not letters:
+        return {}
+    # Written alone, a letter is substituted only if the fonts of the math lack the letter itself.
+    lacking = _substituted_letters(f"${' '.join(letters)}$", prop)
+    return {symbol: family for symbol, family in letters.items() if symbol in lacking}
+
+
 def _check_font_family(context: _Context) -> Iterator[tuple[str, str]]:
-    """Report each text that renders in a font outside the style's list."""
+    """Report each text that renders in a font outside the style's list.
+
+    That is a text whose font is outside the list, and a text whose math takes a letter that
+    the font lacks from the fonts Matplotlib falls back on. TeX, not Matplotlib, sets its own math.
+    """
     allowed = {name.lower() for name in context.expected.font_list} - _GENERIC_FAMILIES
+    # Panels repeat their labels, and a line is parsed once.
+    borrowed: dict[tuple[str, FontProperties], dict[str, str]] = {}
 
     def problem(item: _Text) -> str | None:
-        """Return the text's font if it is outside the list, else ``None``."""
-        family = _family(item.text)
-        if family.lower() in allowed:
+        """Return the text's font, or the letters of its math, outside the list, else ``None``."""
+        text = item.text
+        family = _family(text)
+        if family.lower() not in allowed:
+            return f"renders in {family!r}, which is not in the style's font.sans-serif list"
+        if text.get_usetex() or not text.get_parse_math():
             return None
-        return f"renders in {family!r}, which is not in the style's font.sans-serif list"
+        prop = text.get_fontproperties()
+        fonts: dict[str, list[str]] = {}
+        for line in text.get_text().split("\n"):
+            if not cbook.is_math_text(line):
+                continue
+            if (line, prop) not in borrowed:
+                borrowed[line, prop] = _borrowed_letters(line, prop, allowed)
+            for symbol, font in borrowed[line, prop].items():
+                name = f"'{symbol}'" if len(symbol) > 1 else f"{symbol!r} (U+{ord(symbol):04X})"
+                names = fonts.setdefault(font, [])
+                if name not in names:
+                    names.append(name)
+        if not fonts:
+            return None
+        drawn = " and ".join(f"{', '.join(names)} in {font!r}" for font, names in fonts.items())
+        verb = "is" if len(fonts) == 1 else "are"
+        return (
+            f"draws {drawn}, which {verb} not in the style's font.sans-serif list; write a form of"
+            " the letter that the style's font has, such as '\\varphi' for '\\phi'"
+        )
 
     return _texts(context, problem)
 
@@ -719,27 +820,29 @@ def _check_script_glyph(context: _Context) -> Iterator[tuple[str, str]]:
 
 
 @contextmanager
-def _logged_warnings(name: str) -> Iterator[list[str]]:
+def _logged_warnings(name: str, level: str = "warning") -> Iterator[list[str]]:
     """Collect the warnings that Matplotlib logs to a logger in the block, instead of logging them.
 
     The draw has logged them already. The logger's method is shadowed, because a handler or a
-    filter gets nothing from a logger that the project has silenced.
+    filter gets nothing from a logger that the project has silenced. ``level`` names the method
+    of another level, such as ``"info"``, whose messages a logger drops unless it is set to show
+    them.
     """
     logger = logging.getLogger(name)
-    replaced = vars(logger).get("warning")  # The project can have shadowed the method itself.
+    replaced = vars(logger).get(level)  # The project can have shadowed the method itself.
     messages: list[str] = []
 
     def record(message: str, *args: object, **_: object) -> None:
         """Keep a message."""
         messages.append(message % args if args else message)
 
-    vars(logger)["warning"] = record
+    vars(logger)[level] = record
     try:
         yield messages
     finally:
-        del vars(logger)["warning"]
+        del vars(logger)[level]
         if replaced is not None:
-            vars(logger)["warning"] = replaced
+            vars(logger)[level] = replaced
 
 
 def _missing_in_plain_text(line: str, prop: FontProperties) -> set[int]:
@@ -905,9 +1008,10 @@ def _check_axis_ends(context: _Context) -> Iterator[tuple[str, str]]:
     """Report each axis of numbers whose view starts or ends between major ticks.
 
     An axis whose tick labels name items (string categories, labels written by hand) is not
-    checked, nor is one that draws no major tick. A color bar keeps the ticks and the range that
-    Matplotlib gives it, a secondary axis takes its limits from its parent, and polar, 3D and
-    map axes do not end where an axis line does, so none of them is checked. An axis that
+    checked, nor is one that draws no major tick. Labels that ``tick_params`` hides still name
+    items; an empty list of labels leaves an axis of numbers. A color bar keeps the ticks and the
+    range that Matplotlib gives it, a secondary axis takes its limits from its parent, and polar,
+    3D and map axes do not end where an axis line does, so none of them is checked. An axis that
     panels share is reported once, under the first of them. The rule cannot tell an axis that
     counts items (a position in a sequence) from one that measures; a figure with such an axis
     ignores the rule.
@@ -1124,15 +1228,33 @@ def _check_text_overlap(context: _Context) -> Iterator[tuple[str, str]]:
         yield f"{a.owner} {a.role} {_quote(a.text.get_text())}", f"{verb} {named}"
 
 
+def _labels_data(text: Text) -> bool:
+    """Return whether a text is placed at a point in the data coordinates of its axes.
+
+    That is a text whose transform ends in the data transform, as that of ``ax.text`` does, and
+    an annotation of a point in data coordinates. A blended transform, with one coordinate in
+    data coordinates, places a text along an edge of the axes and is not one.
+    """
+    ax = text.axes
+    if ax is None:
+        return False
+    place = text.xycoords if isinstance(text, Annotation) else text.get_transform()
+    return place == "data" or (isinstance(place, Transform) and place.contains_branch(ax.transData))
+
+
 def _check_panel_letter(context: _Context) -> Iterator[tuple[str, str]]:
-    """Report each text other than a tick label that is a letter alone or in parentheses."""
+    """Report each text that is a letter alone or in parentheses, unless it labels a tick or data.
+
+    A panel letter is placed on the axes or the figure, and a text at a point in data
+    coordinates names that point.
+    """
 
     def problem(item: _Text) -> str | None:
         """Return why the text reads as a panel letter, or ``None`` if it does not."""
         # A tick label names a category, and a variable in any other text is math text ($x$).
         if item.role.endswith("tick label"):
             return None
-        if _PANEL_LETTER.fullmatch(item.text.get_text().strip()):
+        if _PANEL_LETTER.fullmatch(item.text.get_text().strip()) and not _labels_data(item.text):
             return "is a single letter; panel letters are added when the manuscript is assembled"
         return None
 
@@ -1164,11 +1286,22 @@ def _fills_face(patch: Patch) -> bool:
     return patch.get_fill()
 
 
+def _joins_points(line: Line2D) -> bool:
+    """Return whether a line has two points in a row to join: a point alone draws only its marker.
+
+    The points are counted as Matplotlib draws them: with units converted to numbers, and with
+    a masked or non-finite value as a gap.
+    """
+    finite = np.isfinite(np.asarray(line.get_xydata(), dtype=float)).all(axis=1)
+    return bool(np.any(finite[:-1] & finite[1:]))
+
+
 def _shown_colors(mark: Artist) -> list[Any]:
     """Return the colors a line, patch or collection draws; none for a color-mapped one."""
     if isinstance(mark, Line2D):
         colors: list[Any] = []
-        if mark.get_linestyle() not in _NO_LINE and mark.get_linewidth() > 0:
+        styled = mark.get_linestyle() not in _NO_LINE and mark.get_linewidth() > 0
+        if styled and _joins_points(mark):
             colors.append(mark.get_color())
         return colors + _shown_marker_colors(mark)
     if isinstance(mark, Patch):
