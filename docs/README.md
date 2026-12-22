@@ -20,8 +20,8 @@ stands on its own.
   against its style, the text sizes and weights a style accepts, and the rules they check.
 - [For coding agents](coding-agents.md): the agent skill, the rules snippet for a project's
   `AGENTS.md`, the style guide, `mplplots install-skill`, and the `mplplots` command.
-- [Gallery](gallery.md): every example figure with its caption, how to regenerate the images, and
-  the conventions they follow.
+- [Gallery](gallery.md): the showcase figures and every other example figure with its caption, how
+  to regenerate the images, and the conventions they follow.
 - [Development](development.md): setting up a clone, the checks to run before committing, and CI.
 
 Installation and a quick start are in the [README](../README.md#installation).

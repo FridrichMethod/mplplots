@@ -17,6 +17,11 @@ All notable changes to mplplots are recorded here. The format follows
   to the deprecated `~/.codex/skills/mplplots/`, under the same ownership rules.
 - The package ships a `py.typed` marker, so mypy checks calls to mplplots in the projects that use
   it instead of treating every mplplots name as `Any`.
+- Nine showcase figures in `examples/`, each drawn by its own `showcase_<name>.py`: multi-panel
+  figures at the size of a double-column main figure (7 in wide), in the Personal style, laid out
+  in inches and checked with `assert_figure`. Their data are computed from a model or simulated in
+  the script, never measured. `docs/gallery.md` shows all nine with captions, and `README.md`
+  three of them. Their images add about 40 MB to a checkout.
 - `check_figure` has a new error rule, `missing-glyph`: text with a character that its font lacks,
   which Matplotlib draws as a box or, in a line with math text, as a currency sign. The message
   names each character (`U+221D`). A figure that passed `assert_figure` with such a placeholder now

@@ -108,32 +108,39 @@ plt.style.use("mplplots.styles.Personal")  # or "mplplots.styles.GraphPadPrism"
 
 ## Gallery
 
+Three of the showcase figures, each drawn by one script from data that it computes or simulates:
+
 <table>
   <tr>
-    <td><img src="examples/personal_grid.png" alt="A 2 by 2 grid of panels with replicate dots and fitted curves" width="410"></td>
+    <td colspan="2"><img src="examples/showcase_graphene.png" alt="Graphene in the tight-binding model: shaded conduction and valence bands that touch at the Dirac points above a hexagonal Brillouin zone, energy contours with pseudospin arrows around one Dirac point, a fan of Landau levels, and a bottom row with the band structure, the density of states and a Hofstadter butterfly colored by Hall conductance" width="700"></td>
+  </tr>
+  <tr>
+    <td colspan="2">Graphene from the tight-binding model: bands, Dirac cone, Landau levels and the Hofstadter butterfly, all computed (<a href="examples/showcase_graphene.py">script</a>)</td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="examples/showcase_genome.png" alt="Circular genome plot with rings for association, chromosome bands, open chromatin and gene density around chords from two hub loci, a zoomed association panel above a gene track, and three panels with p value quantiles, the effects of nine loci in two cohorts, and observed against predicted trait" width="700"></td>
+  </tr>
+  <tr>
+    <td colspan="2">A simulated genome scan: association around the genome, the top locus enlarged, and its replication statistics (<a href="examples/showcase_genome.py">script</a>)</td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="examples/showcase_contacts.png" alt="A ribbon drawing of a synthetic two-domain protein colored by mean C-alpha lDDT in front of gray traces of 16 simulated predictions, above a scatter of the long-range contacts each prediction keeps against the RMSD of Domain 2, beside contact arcs, a split contact map, an aligned-error map and an lDDT track on one residue axis" width="700"></td>
+  </tr>
+  <tr>
+    <td colspan="2">Simulated structure predictions of a synthetic two-domain protein, with a ribbon drawn in Matplotlib (<a href="examples/showcase_contacts.py">script</a>)</td>
+  </tr>
+  <tr>
     <td><img src="examples/personal_bars.png" alt="Grouped bars with replicate dots, confidence intervals, and significance stars" width="360"></td>
-  </tr>
-  <tr>
-    <td>A 2 by 2 <code>grid_inches</code> layout with shared axes</td>
-    <td>Bars, replicates, 95% t intervals, and <code>significance_stars</code></td>
-  </tr>
-  <tr>
-    <td><img src="examples/personal_mean_sem.png" alt="Mean and SEM bands with a dashed second state and a threshold line" width="450"></td>
     <td><img src="examples/graphpadprism_bar.png" alt="Bar chart in the GraphPadPrism style with black bar borders" width="300"></td>
   </tr>
   <tr>
-    <td>Mean +/- SEM bands with <code>plot_mean_sem</code></td>
+    <td>Bars, replicates, 95% t intervals, and <code>significance_stars</code></td>
     <td>The <code>GraphPadPrism</code> style, with Prism's black bar borders</td>
-  </tr>
-  <tr>
-    <td colspan="2"><img src="examples/personal_distribution.png" alt="Two binned distributions as filled curves" width="330"></td>
-  </tr>
-  <tr>
-    <td colspan="2">Binned distributions with <code>plot_distribution</code></td>
   </tr>
 </table>
 
-Every example figure, with the script that draws it, is in the [gallery](docs/gallery.md).
+The other showcase figures and every example figure, with the script that draws it, are in the
+[gallery](docs/gallery.md).
 
 ## Documentation
 
@@ -147,7 +154,7 @@ Every example figure, with the script that draws it, is in the [gallery](docs/ga
 | [Saving figures](docs/saving.md) | `save_figure`: formats, exact size, and reproducible output |
 | [Checking a figure](docs/checking.md) | `check_figure`, `assert_figure`, and the rules they test |
 | [For coding agents](docs/coding-agents.md) | The skill, the rules snippet, the style guide, and the `mplplots` command |
-| [Gallery](docs/gallery.md) | Every example figure and how to regenerate the images |
+| [Gallery](docs/gallery.md) | The showcase figures, every other example figure and how to regenerate the images |
 | [Development](docs/development.md) | Setting up a clone, the checks, and CI |
 
 The [documentation index](docs/README.md) lists the same pages.

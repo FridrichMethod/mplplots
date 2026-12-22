@@ -1,7 +1,73 @@
 # Gallery
 
-Every image of the README and of these pages comes from one of three scripts in
-[`examples/`](../examples/); each script shows how its figures are built.
+Every image of the README and of these pages comes from a script in [`examples/`](../examples/):
+the showcase figures each from their own, the others from three demo scripts. Each script shows
+how its figures are built.
+
+## Showcase
+
+Figures at the size and density of a main figure in a journal: 7 in wide, one dominant panel and
+the panels that support it, drawn in the Personal style with the layout helpers of
+[Layout in inches](layout.md) and checked with [`assert_figure`](checking.md). Each comes from its
+own script, `examples/showcase_<name>.py`. No figure shows a measurement: the data are computed
+from a model or simulated from a seeded generator in the script, and each caption says which.
+
+<table>
+  <tr>
+    <td><img src="../examples/showcase_graphene.png" alt="Graphene in the tight-binding model: shaded conduction and valence bands that touch at the Dirac points above a hexagonal Brillouin zone, energy contours with pseudospin arrows around one Dirac point, a fan of Landau levels, and a bottom row with the band structure, the density of states and a Hofstadter butterfly colored by Hall conductance" width="700"></td>
+  </tr>
+  <tr>
+    <td>Graphene, computed from the tight-binding model: the two bands over the Brillouin zone, contours and pseudospin around a Dirac point, and the bands, the density of states and the spectrum in a magnetic field on one energy axis, with each gap colored by its Hall conductance. Script: <a href="../examples/showcase_graphene.py"><code>showcase_graphene.py</code></a>.</td>
+  </tr>
+  <tr>
+    <td><img src="../examples/showcase_contacts.png" alt="A ribbon drawing of a synthetic two-domain protein colored by mean C-alpha lDDT in front of gray traces of 16 simulated predictions, above a scatter of the long-range contacts each prediction keeps against the RMSD of Domain 2, beside contact arcs, a split contact map, an aligned-error map and an lDDT track on one residue axis" width="700"></td>
+  </tr>
+  <tr>
+    <td>Sixteen simulated predictions of a synthetic two-domain protein: the reference fold, colored by its mean C-alpha lDDT, in front of the predicted Domain 2, beside the long-range contacts, the contact map, the aligned error and the lDDT on one residue axis. The scatter gives the share of the reference's long-range contacts that each prediction keeps (recall), between the domains and elsewhere, against the RMSD of its Domain 2. Its seed was chosen: over 16 seeds, the rank correlation between the domains runs from -0.05 to -0.81, and it is -0.53 here. Script: <a href="../examples/showcase_contacts.py"><code>showcase_contacts.py</code></a>.</td>
+  </tr>
+  <tr>
+    <td><img src="../examples/showcase_genome.png" alt="Circular genome plot with rings for association, chromosome bands, open chromatin and gene density around chords from two hub loci, a zoomed association panel above a gene track, and three panels with p value quantiles, the effects of nine loci in two cohorts, and observed against predicted trait" width="700"></td>
+  </tr>
+  <tr>
+    <td>A simulated genome scan of 60,000 markers in 3,000 people, with a seed under which it finds all nine simulated loci: association, chromosome bands, open chromatin, gene density and regulatory chords around the circle, with the top locus enlarged above its genes. On the right, the p value quantiles against the envelope of 400 permuted scans, the effects of nine loci in two cohorts with 95% confidence intervals, and the observed trait by decile of a score built from the discovery effects. Script: <a href="../examples/showcase_genome.py"><code>showcase_genome.py</code></a>.</td>
+  </tr>
+  <tr>
+    <td><img src="../examples/showcase_patterns.png" alt="Phase diagram of the Gray-Scott model over kill rate and feed rate, filled with its own simulated holes, stripes, spots and waves under three stability curves, beside close-ups of a labyrinth, spots and self-replicating spots, above a space-time plot of a replicating pulse and three power spectra" width="700"></td>
+  </tr>
+  <tr>
+    <td>Gray-Scott reaction-diffusion patterns, all simulated: one domain whose kill and feed rates vary slowly in space, under its computed stability curves, with corners of three periodic simulations, a pulse that replicates in one dimension, and the power spectra of the three fields. The map is a snapshot whose waves and replicating spots never settle, and a finer grid changes the printed wavelengths by up to 3%. Script: <a href="../examples/showcase_patterns.py"><code>showcase_patterns.py</code></a>.</td>
+  </tr>
+  <tr>
+    <td><img src="../examples/showcase_cells.png" alt="Simulated single-cell atlas: an embedding in which a ring of cycling cells leads through two decisions to four colored fates, an alluvial chart of cell states over seven days, three gene programs along pseudotime, and a dot plot of marker genes beside the lineage tree" width="700"></td>
+  </tr>
+  <tr>
+    <td>A single-cell differentiation simulated from one generative model, under a chosen seed: the embedding of 17,500 cells with the flow of the model and its decisions, the states of the same cells from day 0 to 6, three gene programs along pseudotime (mean, bands of 1 SD across cells), and the marker genes of each state beside the lineage tree. Script: <a href="../examples/showcase_cells.py"><code>showcase_cells.py</code></a>.</td>
+  </tr>
+  <tr>
+    <td><img src="../examples/showcase_landscape.png" alt="Contour map of a free-energy landscape with three basins joined by a color-graded minimum free-energy path and two thin transition paths, framed by free-energy profiles along both axes, with an inset of the energy along the path, a time trace of one walker and bars of state occupancy" width="700"></td>
+  </tr>
+  <tr>
+    <td>The free-energy landscape of the Mueller-Brown potential with its minimum free-energy path and two simulated transition paths, picked as examples, framed by the profiles along <i>x</i>, along <i>y</i> and along the path, above one walker over time, picked for its many transitions, and the occupancy of the three states. Curves and bars are computed exactly; the dots are means over 40 simulated Langevin walkers with 95% t intervals. Script: <a href="../examples/showcase_landscape.py"><code>showcase_landscape.py</code></a>.</td>
+  </tr>
+  <tr>
+    <td><img src="../examples/showcase_neurons.png" alt="Spike raster of 150 simulated neurons sorted by preferred direction above the population rate and the decoded reach directions, beside eight spiral trajectories in the plane of two principal components, polar tuning curves of three neurons inside a color wheel, and ridge plots of their rates" width="700"></td>
+  </tr>
+  <tr>
+    <td>Simulated spikes of 150 neurons around a reach: one trial over the mean rates, the population rate and the direction decoded from 96 held-out trials, beside the mean trajectories of eight reaches on the two leading principal components (PC 1 horizontal) of what differs between the reaches, and the tuning of three neurons with Poisson regression fits. Bands and bars are 95% t intervals over 40 trials, and color is direction in every panel. Script: <a href="../examples/showcase_neurons.py"><code>showcase_neurons.py</code></a>.</td>
+  </tr>
+  <tr>
+    <td><img src="../examples/showcase_diffusion.png" alt="Diffusion from noise to data: a dark density map fans out from one Gaussian into five modes with smooth ODE paths and jagged SDE paths, above two filmstrips of a point cloud becoming a two-arm spiral, and three panels on outcome information, path ends against starts, and sampler error" width="700"></td>
+  </tr>
+  <tr>
+    <td>Sampling by diffusion, computed from Gaussian mixtures with a closed-form score: the density of a five-mode mixture from noise to data with probability flow ODE paths and reverse SDE paths, and samples of a two-arm spiral at the same times. Below, how early the outcome is decided, the end of each path against its start, and the error of three samplers against the number of score evaluations. The frames at <i>t</i> = 1.0, 0.8 and 0.6 look alike, as the map above them does there: under this schedule the distribution stays close to the noise until then. Script: <a href="../examples/showcase_diffusion.py"><code>showcase_diffusion.py</code></a>.</td>
+  </tr>
+  <tr>
+    <td><img src="../examples/showcase_evolution.png" alt="A simulated directed-evolution campaign: a lineage tree colored by activity beside a matrix of its substitutions, per-round activity distributions, activity against folding cost with a Pareto front, a sequence logo of the final library, and each substitution's effect in the parent against its effect where it was made" width="700"></td>
+  </tr>
+  <tr>
+    <td>A directed-evolution campaign simulated on one NK fitness landscape, under a chosen seed: the variants carried forward through ten rounds as a tree colored by activity, with the substitutions of each tip beside it, each round's library with its best variant, and activity against folding cost with the Pareto front. Below, the final library as a sequence logo, with residues under 0.25 bits as gray blocks, and the effect of each kept substitution in the parent against its effect where it was made, with a least-squares fit. Script: <a href="../examples/showcase_evolution.py"><code>showcase_evolution.py</code></a>.</td>
+  </tr>
+</table>
 
 ## Style comparison
 
@@ -121,12 +187,19 @@ To regenerate the images, run the scripts from any directory. Each figure is wri
 python examples/styles_demo.py
 python examples/personal_demo.py
 python examples/palettes_demo.py
+for script in examples/showcase_*.py; do python "$script"; done
 ```
+
+A showcase script computes its data before it draws, so each takes up to about a minute and the
+largest about 3 GB of memory. Rerunning an unchanged script in the same environment writes the same
+bytes.
 
 ## Conventions
 
 The images use the Personal style, except the `graphpadprism_*` images in the GraphPadPrism style
-and the Matplotlib-defaults image of the [style comparison](#style-comparison). Each figure is laid
+and the Matplotlib-defaults image of the [style comparison](#style-comparison). The showcase
+figures name no real gene, protein, drug, cohort or data set, and where a seed or an example was
+chosen, the script and the caption say so. Each figure is laid
 out in round inches (its size, the position and size of each axes, and the anchors of legends and
 titles), and the files are saved uncropped with `save_figure`, so they keep that size. The README
 and these pages show every image at 100 pixels per inch of figure width, so the text of each

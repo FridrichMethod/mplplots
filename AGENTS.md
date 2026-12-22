@@ -139,13 +139,20 @@ Do not commit or push if either fails. Fix issues first.
 
 ## Rendering Figures
 
-- The images of `README.md` and `docs/` come from three scripts in `examples/`:
+- The images of `README.md` and `docs/` come from the scripts in `examples/`: three demo scripts and
+  the showcase scripts.
   - `styles_demo.py` writes `default_style`, which shows Matplotlib's defaults, and the five
     `graphpadprism_*` figures in the GraphPadPrism style.
   - `personal_demo.py` writes the five `personal_*` figures in the Personal style.
   - `palettes_demo.py` writes the eight palette figures (`all_palettes`, `color_families`,
     `get_colors_demo`, `custom_multiline`, `dusk_hbar`, `spring_area`, `candy_pie`,
     `scatter_comparison`) in the Personal style.
+  - Each `showcase_<name>.py` writes one figure, `showcase_<name>`: a multi-panel figure in the
+    Personal style, 7 in wide and at most 7 in tall, with one dominant panel and the panels that
+    support it. Its data are computed from a model or simulated from a seeded generator in the
+    script, which uses only NumPy and Matplotlib and runs in about a minute; the module docstring
+    says how the data are made. Labels name no real gene, protein, drug, cohort or data set. A seed
+    or an example that was chosen is said to be chosen, in the script and in the caption.
 - Lay figures out in round inches: the figure size, each axes' position and size (the axis
   lengths), and the anchors of legends and figure titles lie on a 0.05 in grid, mostly on
   multiples of 0.1, 0.25, 0.5 or 1 in. Place them with `grid_inches`, `add_axes_inches`,
@@ -158,7 +165,9 @@ Do not commit or push if either fails. Fix issues first.
   Arial Italic (Bold Italic in GraphPadPrism) and function names, numbers and operators upright.
 - `personal_demo.py` checks each figure with `mpp.assert_figure(fig, warnings_as_errors=True)`
   before saving it, and `styles_demo.py` each `graphpadprism_*` figure with
-  `assert_figure(fig, style="GraphPadPrism", warnings_as_errors=True)`.
+  `assert_figure(fig, style="GraphPadPrism", warnings_as_errors=True)`. A showcase script checks its
+  figure the same way and passes `ignore=` only for an exception that the style guide names, with
+  the reason in a comment.
 - Save every figure with `save()` from `examples/_common.py`, which calls
   `mplplots.save_figure`: PNG at 600 dpi, SVG and PDF, side by side in `examples/`, uncropped and
   without timestamps, so rerunning an unchanged script in the same environment reproduces the
@@ -168,9 +177,13 @@ Do not commit or push if either fails. Fix issues first.
   machine compare the SVGs to see which figures changed.
   Rendering needs Arial Regular and Italic installed, and Arial Bold and Bold Italic for
   `styles_demo.py`; the scripts exit without them. After changing a style, the toolkit or a
-  script, rerun all three scripts and commit all three formats.
+  script, rerun the three demo scripts and the showcase scripts and commit all three formats. A
+  showcase PNG stays under 2.5 MB, its SVG under 2.5 MB and its PDF under 1.5 MB: marks by the
+  thousand and images are rasterized, while axes and text stay vector.
 - `docs/gallery.md` shows the gallery images, `docs/colors.md` the palette swatches and the
-  `get_colors` figure, and `README.md` a selection, each at 100 pixels per inch of figure width.
+  `get_colors` figure, and `README.md` a selection, each at 100 pixels per inch of figure width (a
+  showcase figure at 700). A showcase figure is listed in `docs/gallery.md` with its alt text, a
+  caption that says whether its data are computed or simulated, and a link to its script.
   An image shown in both `README.md` and a docs page has the same alt text and width in both, so
   change them together.
 
