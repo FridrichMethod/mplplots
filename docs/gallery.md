@@ -1,8 +1,9 @@
 # Gallery
 
 Every image of the README and of these pages comes from a script in [`examples/`](../examples/):
-the showcase figures each from their own, the others from three demo scripts. Each script shows
-how its figures are built.
+the showcase figures each from their own, the others from three demo scripts, and the banner of
+the README from `readme_banner.py`, which puts the showcase images on one canvas. Each script
+shows how its figures are built.
 
 ## Showcase
 
@@ -194,13 +195,15 @@ palette swatches and the `get_colors` figure of [Colors](colors.md#color-palette
 ## Regenerating the images
 
 To regenerate the images, run the scripts from any directory. Each figure is written to
-`examples/`, next to the scripts, as PNG (600 dpi), SVG, and PDF:
+`examples/`, next to the scripts, as PNG (600 dpi), SVG, and PDF; the banner is a PNG alone, at
+160 dpi:
 
 ```bash
 python examples/styles_demo.py
 python examples/personal_demo.py
 python examples/palettes_demo.py
 for script in examples/showcase_*.py; do python "$script"; done
+python examples/readme_banner.py  # after the showcase scripts: it reads their PNG files
 ```
 
 A showcase script computes its data before it draws, so each takes up to about a minute and the
@@ -213,10 +216,11 @@ The images use the Personal style, except the `graphpadprism_*` images and `show
 the GraphPadPrism style and the Matplotlib-defaults image of the
 [style comparison](#style-comparison). The showcase figures name no real gene, protein, drug,
 cohort or data set, and where a seed or an example was chosen, the script and the caption say so.
-Each figure is laid out in round inches (its size, the position and size of each axes, and the anchors of
-legends and titles), and the files are saved uncropped with `save_figure`, so they keep that size.
-The README and these pages show every image at 100 pixels per inch of figure width, so the text of
-each figure appears at the same scale. Variables in labels and legends are math text, such as `$x$`
-and `$\sin(x)$`. The scripts need Arial Regular and Italic installed, and `styles_demo.py` and
-`showcase_seedlings.py` Arial Bold and Bold Italic as well; they exit with an error without them,
-instead of writing images in a fallback font.
+Each figure is laid out in round inches (its size, the position and size of each axes, and the
+anchors of legends and titles), and the files are saved uncropped with `save_figure`, so they keep
+that size. The README and these pages show every image at 100 pixels per inch of figure width, so
+the text of each figure appears at the same scale; the banner of the README alone spans the page.
+Variables in labels and legends are math text, such as `$x$` and `$\sin(x)$`. The scripts need
+Arial Regular and Italic installed, and `styles_demo.py` and `showcase_seedlings.py` Arial Bold and
+Bold Italic as well; they exit with an error without them, instead of writing images in a fallback
+font.

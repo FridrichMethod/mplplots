@@ -54,9 +54,12 @@ Do not commit or push if either fails. Fix issues first.
 
 ## Documentation
 
-- `README.md` is a short introduction; the reference documentation lives in `docs/`, one page per
-  topic, indexed in both `docs/README.md` and the Documentation table of `README.md`, so a new or
-  renamed page goes into both. A change to the API or a style updates the matching page.
+- `README.md` is a short introduction that leads with the gallery: the banner, four showcase
+  figures, installation, a quick start, and a table of the features whose cells link to `docs/`.
+  Details belong in `docs/`, and the README links to them. The reference documentation lives in
+  `docs/`, one page per topic, indexed in both `docs/README.md` and the Documentation table of
+  `README.md`, so a new or renamed page goes into both. A change to the API or a style updates
+  the matching page.
 
 ## Code Style
 
@@ -89,8 +92,8 @@ Do not commit or push if either fails. Fix issues first.
   `README.md` keeps only a short summary of the styles.
 - Adding a style takes: the file; a row in the style table of `docs/styles.md` with its own "What
   the style changes" table; a paragraph under "Minor ticks of the styles" in `docs/ticks.md`; its
-  name in `README.md` (the style count in the first paragraph, the "Two styles" bullet, and the
-  Styles row of the Documentation table); one image in `docs/gallery.md`; and assertions in
+  name in `README.md` (the style count in the tagline, the "Two styles" cell of the feature table,
+  and the Styles row of the Documentation table); one image in `docs/gallery.md`; and assertions in
   `tests/test_styles.py`.
 - A change to a style goes together with its "What the style changes" table in `docs/styles.md`
   and its assertions in `tests/test_styles.py`. `check_figure` reads its expected values from the
@@ -139,8 +142,8 @@ Do not commit or push if either fails. Fix issues first.
 
 ## Rendering Figures
 
-- The images of `README.md` and `docs/` come from the scripts in `examples/`: three demo scripts and
-  the showcase scripts.
+- The images of `README.md` and `docs/` come from the scripts in `examples/`: three demo scripts,
+  the showcase scripts and `readme_banner.py`.
   - `styles_demo.py` writes `default_style`, which shows Matplotlib's defaults, and the five
     `graphpadprism_*` figures in the GraphPadPrism style.
   - `personal_demo.py` writes the five `personal_*` figures in the Personal style.
@@ -154,6 +157,10 @@ Do not commit or push if either fails. Fix issues first.
     and Matplotlib and runs in about a minute; the module docstring says how the data are made.
     Labels name no real gene, protein, drug, cohort or data set. A seed or an example that was
     chosen is said to be chosen, in the script and in the caption.
+  - `readme_banner.py` writes `readme_banner.png`, the banner at the top of `README.md`: the PNG of
+    every showcase figure, scaled down, as a white card on a dark panel with transparent corners.
+    It draws no data and reads the files that the showcase scripts wrote, so it runs after them. It
+    is a PNG alone, at 160 dpi and under 2 MB. A new showcase figure gets a card in its `ROWS`.
 - Lay figures out in round inches: the figure size, each axes' position and size (the axis
   lengths), and the anchors of legends and figure titles lie on a 0.05 in grid, mostly on
   multiples of 0.1, 0.25, 0.5 or 1 in. Place them with `grid_inches`, `add_axes_inches`,
@@ -169,7 +176,7 @@ Do not commit or push if either fails. Fix issues first.
   `assert_figure(fig, style="GraphPadPrism", warnings_as_errors=True)`. A showcase script checks its
   figure the same way, in its style, and passes `ignore=` only for an exception that the style
   guide names, with the reason in a comment.
-- Save every figure with `save()` from `examples/_common.py`, which calls
+- Save every figure but the banner with `save()` from `examples/_common.py`, which calls
   `mplplots.save_figure`: PNG at 600 dpi, SVG and PDF, side by side in `examples/`, uncropped and
   without timestamps, so rerunning an unchanged script in the same environment reproduces the
   files byte for byte.
@@ -177,16 +184,17 @@ Do not commit or push if either fails. Fix issues first.
   PDF bytes also depend on the installed Arial files and library versions, so on another machine
   compare the SVGs to see which figures changed. Rendering needs Arial Regular and Italic installed,
   and Arial Bold and Bold Italic for `styles_demo.py` and `showcase_seedlings.py`; the scripts exit
-  without them. After changing a style, the toolkit or a script, rerun the three demo scripts and
-  the showcase scripts and commit all three formats. A showcase PNG stays under 2.5 MB, its SVG
-  under 2.5 MB and its PDF under 1.5 MB: marks by the thousand and images are rasterized, while axes
-  and text stay vector.
+  without them. After changing a style, the toolkit or a script, rerun the three demo scripts, the
+  showcase scripts and then `readme_banner.py`, and commit all three formats. A showcase PNG stays
+  under 2.5 MB, its SVG under 2.5 MB and its PDF under 1.5 MB: marks by the thousand and images are
+  rasterized, while axes and text stay vector.
 - `docs/gallery.md` shows the gallery images, `docs/colors.md` the palette swatches and the
   `get_colors` figure, and `README.md` a selection, each at 100 pixels per inch of figure width (a
-  showcase figure at 700). A showcase figure is listed in `docs/gallery.md` with its alt text, a
-  caption that says whether its data are computed or simulated, and a link to its script.
-  An image shown in both `README.md` and a docs page has the same alt text and width in both, so
-  change them together.
+  showcase figure at 700). The banner alone is shown at the full width of the page; it links to the
+  gallery. A showcase figure is listed in `docs/gallery.md` with its alt text, a caption that says
+  whether its data are computed or simulated, and a link to its script. `README.md` names the number
+  of showcase figures in the alt text of the banner and in the lines around it. An image shown in
+  both `README.md` and a docs page has the same alt text and width in both, so change them together.
 
 ## Agent Skill, Rules and Style Guide
 

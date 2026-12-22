@@ -24,4 +24,6 @@ stands on its own.
   to regenerate the images, and the conventions they follow.
 - [Development](development.md): setting up a clone, the checks to run before committing, and CI.
 
-Installation and a quick start are in the [README](../README.md#installation).
+Installation and a quick start are in the [README](../README.md#installation). The functions and
+constants of the styles and the toolkit are all importable from the top-level package, as
+`mpp.<name>` after `import mplplots as mpp`; the palettes live in `mplplots.palettes`.

@@ -1,50 +1,75 @@
-# mplplots
+<h1 align="center">mplplots</h1>
 
-[![CI](https://github.com/FridrichMethod/mplplots/actions/workflows/ci.yml/badge.svg)](https://github.com/FridrichMethod/mplplots/actions/workflows/ci.yml)
-[![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)](pyproject.toml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+<p align="center">
+  <b>Publication figures from plain Matplotlib.</b><br>
+  Two styles and the toolkit that a style file alone cannot provide.
+</p>
 
-**Publication figures from plain Matplotlib.** Matplotlib's defaults suit a screen, not a journal
-page. mplplots adds two styles and the toolkit that a style file alone cannot provide: axes
-measured in inches, Prism-like ticks, curated palettes, reproducible export, and a checker that
-tests each finished figure against its style. Math text needs no LaTeX installation.
+<p align="center">
+  <a href="https://github.com/FridrichMethod/mplplots/actions/workflows/ci.yml"><img src="https://github.com/FridrichMethod/mplplots/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/FridrichMethod/mplplots/releases/latest"><img src="https://img.shields.io/github/v/release/FridrichMethod/mplplots?color=blue" alt="Latest release"></a>
+  <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.12%2B-blue" alt="Python 3.12+"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT"></a>
+</p>
 
-<table>
-  <tr>
-    <th>Matplotlib defaults</th>
-    <th><code>mplplots.styles.Personal</code> + <code>auto_ticks</code></th>
-  </tr>
-  <tr>
-    <td><img src="examples/default_style.png" alt="Sine and cosine plotted with Matplotlib's default style" width="640"></td>
-    <td><img src="examples/personal_style.png" alt="The same plot in the Personal style with auto_ticks: Arial 8 pt text, no top or right spines, one minor tick between major ticks" width="300"></td>
-  </tr>
-</table>
+<p align="center">
+  <a href="#gallery"><b>Gallery</b></a> &middot;
+  <a href="#installation">Installation</a> &middot;
+  <a href="#quick-start">Quick start</a> &middot;
+  <a href="#why-mplplots">Why mplplots</a> &middot;
+  <a href="#documentation">Documentation</a>
+</p>
 
-Both images are shown at the same scale: Matplotlib's default 6.4 by 4.8 in canvas, and a 3 by
-2.25 in figure that fits a 3.5 in journal column, with all text at 8 pt.
+<p align="center">
+  <a href="docs/gallery.md#showcase"><img src="examples/readme_banner.png" alt="The eleven showcase figures of the gallery as white cards on a dark panel: the bands of graphene, a protein ribbon with its contact maps, reaction-diffusion patterns, a circular genome plot, a free-energy landscape, transient absorption spectra, a map of cell fates, a diffusion model, the activity of a neural population, a directed-evolution campaign and a growth-light experiment" width="100%"></a>
+</p>
 
-## Why mplplots
+<p align="center">
+  Eleven figures at the size of a journal page. Each is drawn by one script with NumPy, Matplotlib
+  and mplplots, from data that the script computes or simulates.<br>
+  No LaTeX and no image editor: the file a script saves is the figure you see.<br>
+  <a href="docs/gallery.md#showcase"><b>Open the gallery &rarr;</b></a>
+</p>
 
-- **[Two styles](docs/styles.md).** `Personal`, the default: Arial 8 pt text, thin 0.8 pt axes,
-  and no top or right spines. `GraphPadPrism`: the default graphs of GraphPad Prism 11, measured
-  from the files Prism exports.
-- **[Prism-like ticks](docs/ticks.md).** `auto_ticks` picks about six round major ticks and starts
-  and ends each axis on a major tick; the Personal style puts one minor tick halfway between major
-  ticks.
-- **[Layout in inches](docs/layout.md).** Set each axis length directly, as Prism does, or start
-  from a journal column width (3.5, 5, or 7 in); the saved file has exactly the figure's size.
-- **[Curated colors](docs/colors.md).** 25 hand-picked palettes, six colormap families, and
-  `ColorPair`s that give each condition a line color and a pale fill, with a contrast check.
-- **[Plot helpers](docs/plots.md).** Mean +/- SEM bands and binned distributions in one fixed
-  form, and significance stars from p-values.
-- **[Reproducible files](docs/saving.md).** PNG at 600 dpi, SVG, and PDF with editable TrueType
-  text instead of the Type 3 fonts that some journal checks reject; saving the same figure again
-  writes the same bytes.
-- **[A style check](docs/checking.md).** `assert_figure` fails on off-style text sizes and fonts,
-  framed legends, and text that runs off the canvas, and warns about stray spines and overlapping
-  labels.
-- **[Agent skill](docs/coding-agents.md).** Give Codex and Claude Code the Personal style guide
-  and a workflow for creating, restyling and reviewing publication figures.
+## Gallery
+
+Four of the eleven, shown at 100 pixels per inch, large enough to read:
+
+<p align="center">
+  <img src="examples/showcase_graphene.png" alt="Graphene in the tight-binding model: shaded conduction and valence bands that touch at the Dirac points above a hexagonal Brillouin zone, energy contours with pseudospin arrows around one Dirac point, a fan of Landau levels, and a bottom row with the band structure, the density of states and a Hofstadter butterfly colored by Hall conductance" width="700">
+</p>
+<p align="center">
+  <b>Graphene from the tight-binding model.</b><br>
+  Bands, Dirac cone, Landau levels and the Hofstadter butterfly, all computed &middot; <a href="examples/showcase_graphene.py">script</a>
+</p>
+
+<p align="center">
+  <img src="examples/showcase_genome.png" alt="Circular genome plot with rings for association, chromosome bands, open chromatin and gene density around chords from two hub loci, a zoomed association panel above a gene track, and three panels with p value quantiles, the effects of nine loci in two cohorts, and observed against predicted trait" width="700">
+</p>
+<p align="center">
+  <b>A simulated genome scan.</b><br>
+  Association around the genome, the top locus enlarged, and its replication statistics &middot; <a href="examples/showcase_genome.py">script</a>
+</p>
+
+<p align="center">
+  <img src="examples/showcase_contacts.png" alt="A ribbon drawing of a synthetic two-domain protein colored by mean C-alpha lDDT in front of gray traces of 16 simulated predictions, above a scatter of the long-range contacts each prediction keeps against the RMSD of Domain 2, beside contact arcs, a split contact map, an aligned-error map and an lDDT track on one residue axis" width="700">
+</p>
+<p align="center">
+  <b>Simulated structure predictions of a synthetic two-domain protein.</b><br>
+  The ribbon is drawn in Matplotlib, like everything else &middot; <a href="examples/showcase_contacts.py">script</a>
+</p>
+
+<p align="center">
+  <img src="examples/showcase_seedlings.png" alt="Simulated seedlings grown in low, medium and high light, in the GraphPadPrism style: light-response curves of net CO2 assimilation that level off higher with more growth light, with a shaded inset of the lowest flux densities, beside leaf area over 40 days, above leaf mass per area of every plant under significance brackets, columns of the leaf, stem and root fractions with the plants on them, and gross assimilation capacity rising with leaf nitrogen along a regression line" width="700">
+</p>
+<p align="center">
+  <b>A simulated growth-light experiment in the <code>GraphPadPrism</code> style.</b><br>
+  Fitted curves, a column scatter with computed significance, and columns with every plant &middot; <a href="examples/showcase_seedlings.py">script</a>
+</p>
+
+<p align="center">
+  <a href="docs/gallery.md"><b>All eleven figures, with captions and the scripts that draw them &rarr;</b></a>
+</p>
 
 ## Installation
 
@@ -56,17 +81,9 @@ mplplots needs Python 3.12 or newer and Matplotlib 3.8.1 or newer. It is not on 
 release, install its tag:
 `pip install git+https://github.com/FridrichMethod/mplplots.git@v0.7.0`.
 [`CHANGELOG.md`](CHANGELOG.md) lists what each release changed. Install Arial for final figures;
-without it the styles fall back to a similar font without warnings (see
-[Fonts](docs/styles.md#fonts)).
-
-### Agent skill
-
-For all projects, download [install_skill.py](https://raw.githubusercontent.com/FridrichMethod/mplplots/main/install_skill.py)
-from `main` and run `python3 -I -B install_skill.py --client all` (Windows uses `python`).
-Rerun the downloaded installer to update. It needs Git and Python 3.11+ and writes regular
-files in `~/.agents/skills/mplplots/` and `~/.claude/skills/mplplots/`. Each project still
-needs the Python package for plotting. For a single project, use
-`mplplots install-skill --project .`. See [installation and usage](docs/coding-agents.md).
+without it the styles fall back to a similar font ([Fonts](docs/styles.md#fonts)). Codex and
+Claude Code get the style guide and a figure workflow from the
+[agent skill](docs/coding-agents.md).
 
 ## Quick start
 
@@ -93,9 +110,7 @@ mpp.save_figure(fig, "figures/signal", caption="Mean of n = 6 replicates; the ba
 ```
 
 `save_figure` writes `figures/signal.png` (600 dpi), `.pdf` and `.svg`, each exactly 3.3 by 2 in,
-and the caption draft `figures/signal_caption.txt`. The functions and constants of the styles and
-the toolkit are all importable from the top-level package, as `mpp.<name>`; the palettes live in
-`mplplots.palettes`.
+and the caption draft `figures/signal_caption.txt`.
 
 Already have a plotting script? Each style is an ordinary Matplotlib style file, so one line
 restyles it, with no other mplplots code:
@@ -106,40 +121,43 @@ import matplotlib.pyplot as plt
 plt.style.use("mplplots.styles.Personal")  # or "mplplots.styles.GraphPadPrism"
 ```
 
-## Gallery
+## Why mplplots
 
-Four of the showcase figures, each drawn by one script from data that it computes or simulates,
-three in the Personal style and one in the GraphPadPrism style:
+Matplotlib's defaults suit a screen, not a journal page:
 
 <table>
   <tr>
-    <td colspan="2"><img src="examples/showcase_graphene.png" alt="Graphene in the tight-binding model: shaded conduction and valence bands that touch at the Dirac points above a hexagonal Brillouin zone, energy contours with pseudospin arrows around one Dirac point, a fan of Landau levels, and a bottom row with the band structure, the density of states and a Hofstadter butterfly colored by Hall conductance" width="700"></td>
+    <th>Matplotlib defaults</th>
+    <th><code>Personal</code> style + <code>auto_ticks</code></th>
   </tr>
   <tr>
-    <td colspan="2">Graphene from the tight-binding model: bands, Dirac cone, Landau levels and the Hofstadter butterfly, all computed (<a href="examples/showcase_graphene.py">script</a>)</td>
-  </tr>
-  <tr>
-    <td colspan="2"><img src="examples/showcase_genome.png" alt="Circular genome plot with rings for association, chromosome bands, open chromatin and gene density around chords from two hub loci, a zoomed association panel above a gene track, and three panels with p value quantiles, the effects of nine loci in two cohorts, and observed against predicted trait" width="700"></td>
-  </tr>
-  <tr>
-    <td colspan="2">A simulated genome scan: association around the genome, the top locus enlarged, and its replication statistics (<a href="examples/showcase_genome.py">script</a>)</td>
-  </tr>
-  <tr>
-    <td colspan="2"><img src="examples/showcase_contacts.png" alt="A ribbon drawing of a synthetic two-domain protein colored by mean C-alpha lDDT in front of gray traces of 16 simulated predictions, above a scatter of the long-range contacts each prediction keeps against the RMSD of Domain 2, beside contact arcs, a split contact map, an aligned-error map and an lDDT track on one residue axis" width="700"></td>
-  </tr>
-  <tr>
-    <td colspan="2">Simulated structure predictions of a synthetic two-domain protein, with a ribbon drawn in Matplotlib (<a href="examples/showcase_contacts.py">script</a>)</td>
-  </tr>
-  <tr>
-    <td colspan="2"><img src="examples/showcase_seedlings.png" alt="Simulated seedlings grown in low, medium and high light, in the GraphPadPrism style: light-response curves of net CO2 assimilation that level off higher with more growth light, with a shaded inset of the lowest flux densities, beside leaf area over 40 days, above leaf mass per area of every plant under significance brackets, columns of the leaf, stem and root fractions with the plants on them, and gross assimilation capacity rising with leaf nitrogen along a regression line" width="700"></td>
-  </tr>
-  <tr>
-    <td colspan="2">A simulated growth-light experiment in the <code>GraphPadPrism</code> style: fitted light-response and growth curves, a column scatter with computed significance, and columns with every plant (<a href="examples/showcase_seedlings.py">script</a>)</td>
+    <td><img src="examples/default_style.png" alt="Sine and cosine plotted with Matplotlib's default style" width="640"></td>
+    <td><img src="examples/personal_style.png" alt="The same plot in the Personal style with auto_ticks: Arial 8 pt text, no top or right spines, one minor tick between major ticks" width="300"></td>
   </tr>
 </table>
 
-The other showcase figures and every example figure, with the script that draws it, are in the
-[gallery](docs/gallery.md).
+Both images are shown at the same scale: Matplotlib's default 6.4 by 4.8 in canvas, and a 3 by
+2.25 in figure that fits a 3.5 in journal column, with all text at 8 pt. Math text needs no LaTeX
+installation.
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><b><a href="docs/styles.md">Two styles</a></b><br><code>Personal</code>, the default: Arial 8 pt text, thin 0.8 pt axes, and no top or right spines. <code>GraphPadPrism</code>: the default graphs of GraphPad Prism 11, measured from the files Prism exports.</td>
+    <td width="50%" valign="top"><b><a href="docs/ticks.md">Prism-like ticks</a></b><br><code>auto_ticks</code> picks about six round major ticks and starts and ends each axis on a major tick.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><b><a href="docs/layout.md">Layout in inches</a></b><br>Set each axis length directly, as Prism does, or start from a journal column width (3.5, 5, or 7 in). The saved file has exactly the figure's size.</td>
+    <td width="50%" valign="top"><b><a href="docs/colors.md">Curated colors</a></b><br>25 hand-picked palettes, six colormap families, and color pairs that give each condition a line color and a pale fill, with a contrast check.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><b><a href="docs/plots.md">Plot helpers</a></b><br>Mean +/- SEM bands and binned distributions in one fixed form, and significance stars from p-values.</td>
+    <td width="50%" valign="top"><b><a href="docs/saving.md">Reproducible files</a></b><br>PNG at 600 dpi, SVG, and PDF with editable TrueType text. Saving the same figure again writes the same bytes.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><b><a href="docs/checking.md">A style check</a></b><br><code>assert_figure</code> fails on off-style text sizes and fonts, framed legends, and text that runs off the canvas, and warns about stray spines and overlapping labels.</td>
+    <td width="50%" valign="top"><b><a href="docs/coding-agents.md">An agent skill</a></b><br>Gives Codex and Claude Code the Personal style guide and a workflow for creating, restyling and reviewing publication figures.</td>
+  </tr>
+</table>
 
 ## Documentation
 
