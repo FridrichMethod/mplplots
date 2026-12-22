@@ -184,7 +184,7 @@ def _workspace(home: Path, client: str) -> Iterator[Path]:
     skills = base / "skills"
     for parent in (base, skills):
         if not _exists(parent, directory=True):
-            parent.mkdir(mode=0o700)
+            parent.mkdir(mode=0o700, exist_ok=True)
     work = base / ".mplplots-install"
     with _lock(base / ".mplplots-install.lock"):
         if _exists(work, directory=True):

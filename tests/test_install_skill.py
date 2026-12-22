@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import install_skill as installer
 import pytest
@@ -166,6 +167,24 @@ def test_held_lock_is_busy_before_any_download_or_change(
                 assert snapshot(tmp_path) == before
     assert installer.main() == 0
     assert (target / "SKILL.md").read_bytes() == remote["SKILL.md"]
+
+
+@pytest.mark.usefixtures("remote")
+@pytest.mark.parametrize("component", [".codex", ".codex/skills"])
+def test_directory_created_by_another_process_is_used(
+    target: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, component: str
+) -> None:
+    original = Path.mkdir
+
+    def mkdir(path: Path, *args: Any, **kwargs: Any) -> None:
+        if path == tmp_path / component:
+            original(path)  # another process wins the race after the installer's check
+        original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "mkdir", mkdir)
+    assert installer.main() == 0
+    for name in installer.FILES:
+        assert (target / name).read_bytes() == DOCUMENTS[name]
 
 
 @pytest.mark.usefixtures("remote")
