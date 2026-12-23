@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 
 PERSONAL = "mplplots.styles.Personal"
 PRISM = "mplplots.styles.GraphPadPrism"
-OUT = Path(__file__).resolve().parent
+OUT = Path(__file__).resolve().parents[1] / "assets"
 FORMATS = ("png", "svg", "pdf")
 DPI = 600
 
@@ -50,7 +50,7 @@ def require_arial(*, bold: bool = False) -> None:
 
 
 def save(fig: Figure, name: str) -> None:
-    """Save fig uncropped as ``examples/<name>.png`` (600 dpi), ``.svg`` and ``.pdf``.
+    """Save fig uncropped in ``examples/assets/`` as PNG (600 dpi), PDF and SVG.
 
     Args:
         fig: The figure to save; it is closed afterward.

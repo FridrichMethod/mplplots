@@ -142,8 +142,8 @@ Do not commit or push if either fails. Fix issues first.
 
 ## Rendering Figures
 
-- The images of `README.md` and `docs/` come from the scripts in `examples/`: three demo scripts,
-  the showcase scripts and `readme_banner.py`.
+- The three demo scripts, the showcase scripts and `readme_banner.py` in `examples/scripts/`
+  write the images for `README.md` and `docs/` to `examples/assets/`.
   - `styles_demo.py` writes `default_style`, which shows Matplotlib's defaults, and the five
     `graphpadprism_*` figures in the GraphPadPrism style.
   - `personal_demo.py` writes the five `personal_*` figures in the Personal style.
@@ -176,8 +176,8 @@ Do not commit or push if either fails. Fix issues first.
   `assert_figure(fig, style="GraphPadPrism", warnings_as_errors=True)`. A showcase script checks its
   figure the same way, in its style, and passes `ignore=` only for an exception that the style
   guide names, with the reason in a comment.
-- Save every figure but the banner with `save()` from `examples/_common.py`, which calls
-  `mplplots.save_figure`: PNG at 600 dpi, SVG and PDF, side by side in `examples/`, uncropped and
+- Save every figure but the banner with `save()` from `examples/scripts/_common.py`, which calls
+  `mplplots.save_figure`: PNG at 600 dpi, SVG and PDF, side by side in `examples/assets/`, uncropped and
   without timestamps, so rerunning an unchanged script in the same environment reproduces the
   files byte for byte.
 - Render with Matplotlib 3.11.2: another version writes its version string into every file. PNG and

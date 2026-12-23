@@ -290,4 +290,4 @@ mpp.legend_inches(ax, 2.7, 1.9, handles=states, labels=["Resting", "Stimulated"]
 mpp.assert_figure(fig, warnings_as_errors=True)
 save(fig, "personal_bars")
 
-print("All Personal examples saved to examples/")
+print("All Personal examples saved to examples/assets/")

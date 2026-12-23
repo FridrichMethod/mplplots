@@ -8,8 +8,9 @@ All notable changes to mplplots are recorded here. The format follows
 
 ### Changed
 
+- Example scripts live in `examples/scripts/` and write their figures to `examples/assets/`.
 - `README.md` leads with the gallery: a banner with all eleven showcase figures, which
-  `examples/readme_banner.py` draws from their images, and four of the figures at page scale.
+  `examples/scripts/readme_banner.py` draws from their images, and four of the figures at page scale.
   Installation, the quick start and a table of the features follow, and the details they used to
   carry are in `docs/`: how to install the agent skill in `docs/coding-agents.md`, and where the
   names are imported from in `docs/README.md`.

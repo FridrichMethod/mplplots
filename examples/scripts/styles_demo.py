@@ -152,4 +152,4 @@ legend_beside(ax, 3, 2)
 assert_figure(fig, style="GraphPadPrism", warnings_as_errors=True)
 save(fig, "graphpadprism_errorbar")
 
-print("All style examples saved to examples/")
+print("All style examples saved to examples/assets/")

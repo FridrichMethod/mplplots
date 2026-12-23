@@ -202,4 +202,4 @@ ax.invert_yaxis()
 auto_ticks(ax, left=0)
 save(fig, "dusk_hbar")
 
-print("All palette examples saved to examples/")
+print("All palette examples saved to examples/assets/")
