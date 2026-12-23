@@ -12,7 +12,7 @@ linear theory of the Dirac cone, which gives circular contours, a linear density
 Landau levels that grow as the square root of n times the flux.
 
 Matplotlib's 3D axes sort whole polygons by depth, which fails where two surfaces touch, so a small
-renderer finds the visible point of every pixel and lights it. The spectrum in a field needs the
+renderer finds the visible point of every pixel and colors it by energy. The spectrum needs the
 gaps, not the levels, so the script counts the states below each energy instead of diagonalizing
 large matrices: the count takes one pass over the lattice, and its change with the flux is the
 Hall conductance.
@@ -24,7 +24,7 @@ from typing import Any
 import matplotlib.colors as mcolors
 import matplotlib.pyplot as plt
 import numpy as np
-from _common import DPI, PERSONAL, require_arial, save
+from _common import BLUE, CORAL, DPI, PERSONAL, TEAL, require_arial, save
 from matplotlib.axes import Axes
 from matplotlib.cm import ScalarMappable
 from matplotlib.collections import LineCollection
@@ -39,39 +39,43 @@ import mplplots as mpp
 
 type Array = NDArray[np.float64]
 
-require_arial()
-plt.style.use(PERSONAL)
-
-CONDUCTION = mpp.ColorPair(fill="#f4c9bd", edge="#c8553d")
-VALENCE = mpp.ColorPair(fill="#c3d9ec", edge="#2f6fa8")
-PLUS = mpp.ColorPair(fill="#bfe3df", edge="#1f8a83")  # the sign of the Hall conductance
-MINUS = mpp.ColorPair(fill="#c7c5dc", edge="#634895")
-INK = "#171c28"
+CONDUCTION = mpp.ColorPair(fill="#f7cfc2", edge=CORAL.edge)
+VALENCE = BLUE
+PLUS = mpp.ColorPair(fill="#c7efe5", edge=TEAL.edge)  # the sign of the Hall conductance
+MINUS = mpp.ColorPair(fill="#c7c5e5", edge="#7566ae")
+INK = "#2a3340"
 PALETTE = {"conduction": CONDUCTION, "valence": VALENCE, "plus": PLUS, "minus": MINUS}
 if problems := mpp.check_palette(PALETTE):
     raise SystemExit("The palette breaks the palette rules:\n" + "\n".join(problems))
 
-# The map diverges from the energy of the Dirac points, which glow in its pale center.
-BELOW = ["#163d63", VALENCE.edge, "#84b0d6", VALENCE.fill]
-ABOVE = [CONDUCTION.fill, "#eb9c86", CONDUCTION.edge, "#7c2615"]
+# The surfaces, contours and density of states share a white midpoint at the Dirac points.
+BELOW = ["#84b4df", "#a4d0ef", VALENCE.fill, "#e8f5fd"]
+ABOVE = ["#fcece6", CONDUCTION.fill, "#f3bcac", "#eca594"]
 STOPS = [0.0, 0.17, 0.33, 0.43, 0.5, 0.57, 0.67, 0.83, 1.0]
 ENERGY_CMAP = mcolors.LinearSegmentedColormap.from_list(
-    "energy", list(zip(STOPS, [*BELOW, "#fdf3da", *ABOVE])), N=1024
+    "energy", list(zip(STOPS, [*BELOW, "white", *ABOVE])), N=1025
 )
 ENERGY: dict[str, Any] = {"cmap": ENERGY_CMAP, "norm": mcolors.Normalize(-3.0, 3.0)}
 # The Hall conductance: one color per even value from -14 to 14, white at zero, the bands dark.
 HALL_RAMP = mcolors.LinearSegmentedColormap.from_list(
-    "hall", ["#523b80", MINUS.edge, MINUS.fill, "white", PLUS.fill, PLUS.edge, "#17706a"], N=257
+    "hall", [MINUS.edge, "#a399d4", MINUS.fill, "white", PLUS.fill, "#92d8c8", PLUS.edge], N=257
 )
 HALL_COLORS = HALL_RAMP(np.r_[np.linspace(0.0, 0.37, 7), 0.5, np.linspace(0.63, 1.0, 7)])
 HALL: dict[str, Any] = {
-    "cmap": mcolors.ListedColormap(HALL_COLORS).with_extremes(bad=INK),
+    "cmap": mcolors.ListedColormap(HALL_COLORS).with_extremes(bad="#4b5164"),
     "norm": mcolors.BoundaryNorm(np.arange(-15, 16, 2), len(HALL_COLORS)),
 }
 IMAGE: dict[str, Any] = {"origin": "lower", "aspect": "auto", "interpolation": "none"}
 # Arial lacks the glyph of \phi, which math text would silently set in Computer Modern.
 FLUX_LABEL = r"Magnetic flux per unit cell $\varphi/\varphi_0$"
 THEORY: dict[str, Any] = {"color": INK, "linewidth": 0.8, "linestyle": (0, (3.5, 2.0))}
+SYMMETRY_POINTS: dict[str, Any] = {
+    "s": 10,
+    "facecolor": "white",
+    "edgecolor": INK,
+    "linewidths": 0.8,
+    "zorder": 3,
+}
 
 # The model: energies in units of t, wave vectors in 1/angstrom.
 LATTICE = 2.46  # the lattice constant (angstrom)
@@ -106,10 +110,6 @@ DEPTH_SCALE = K_SCALE * np.sin(ELEVATION)  # inches up the page per 1/angstrom a
 ENERGY_SCALE = ENERGY_BAR[3] / 6.0  # inches up the page per t
 ORIGIN = np.array([1.9, ENERGY_BAR[1] + ENERGY_BAR[3] / 2.0 - HERO[1]])  # the zone center at E = 0
 FLOOR = -5.25  # the height of the projected Brillouin zone (t)
-VIEW = np.append(-np.cos(ELEVATION) * AWAY, np.sin(ELEVATION))  # toward the camera
-ACROSS = np.append(RIGHT, 0.0)
-LIGHT = -0.50 * ACROSS + 0.62 * np.cross(VIEW, ACROSS) + 0.60 * VIEW  # from the upper left
-LIGHT /= np.linalg.norm(LIGHT)
 
 
 def structure_factor(kx: Array, ky: Array) -> NDArray[np.complex128]:
@@ -128,23 +128,8 @@ def band_gradient(kx: Array, ky: Array) -> Array:
     return np.real(1j * np.conj(f) / np.maximum(np.abs(f), 1e-9) * (CELL.T @ phases))
 
 
-def light_up(color: Array, slope: Array) -> Array:
-    """Return the colors (RGB, one column per point) of surfaces of a given slope under the light.
-
-    The light wraps around the surfaces and shadows are weak, so that a color stays close to that
-    of its energy in the color bar.
-    """
-    normal = np.stack([-slope[0], -slope[1], np.ones_like(slope[0])])
-    normal /= np.linalg.norm(normal, axis=0)
-    normal *= np.sign(VIEW @ normal)  # light both sides of a surface
-    wrap = (0.5 + 0.5 * (LIGHT @ normal)) ** 1.5
-    color = color ** (1.35 - 0.45 * wrap) * (0.86 + 0.16 * wrap)
-    halfway = (LIGHT + VIEW) / np.linalg.norm(LIGHT + VIEW)
-    return color + (1.0 - color) * 0.22 * np.clip(halfway @ normal, 0.0, 1.0) ** 24
-
-
 def contour_ink(energy: Array, sign: NDArray[np.int64], slope: Array) -> Array:
-    """Return how much ink the energy contours every t/2 leave on points of the lit bands.
+    """Return how much ink the energy contours every t/2 leave on points of the bands.
 
     The energy gradient on the page turns the distance from a level into inches, so the lines have
     the same width everywhere.
@@ -156,16 +141,32 @@ def contour_ink(energy: Array, sign: NDArray[np.int64], slope: Array) -> Array:
     saddle = np.abs(energy - 1.0) < 0.25  # the level of the saddle points is emphasized
     line = np.clip((np.where(saddle, 0.35, 0.2) / 72.0 - offset) * DPI + 0.5, 0.0, 1.0)
     line *= energy < 2.75  # the level 3 t is a single point, the top of the band
-    return line * np.where(saddle, 0.7, 0.35) * np.clip(2.0 - gradient / 12.0, 0.0, 1.0)
+    return line * np.where(saddle, 0.7, 0.4) * np.clip(2.0 - gradient / 12.0, 0.0, 1.0)
 
 
 def shade(kx: Array, ky: Array, sign: NDArray[np.int64]) -> Array:
     """Return the colors (RGB) of points on the conduction (sign 1) or valence band (sign -1)."""
     energy, slope = np.abs(structure_factor(kx, ky)), band_gradient(kx, ky)
     color = ENERGY_CMAP(ENERGY["norm"](sign * energy))[:, :3].T
-    color = light_up(color, ENERGY_SCALE / np.cos(ELEVATION) / K_SCALE * sign * slope)
     ink = np.array(mcolors.to_rgb(INK))[:, None]
     return np.clip(color + (ink - color) * contour_ink(energy, sign, slope), 0.0, 1.0).T
+
+
+def outline_ink(visible: NDArray[np.int16], steps: int, sampling: int) -> Array:
+    """Outline folds in the flat colors using the depth of the visible surface.
+
+    A jump of over 4% of the depth range within 0.24 pt marks an occluding edge. The margin
+    around the projection is empty, so the shifted edges of the array touch only background.
+    """
+    radius = round(DPI * sampling * 0.24 / 72.0)
+    diagonal = round(radius / np.sqrt(2))
+    outline = np.zeros_like(visible, dtype=bool)
+    for y, x in ((radius, 0), (0, radius), (diagonal, diagonal), (diagonal, -diagonal)):
+        jump = np.abs(visible - np.roll(visible, (y, x), axis=(0, 1))) > 0.04 * steps
+        outline |= jump | np.roll(jump, (-y, -x), axis=(0, 1))
+    outline &= visible >= 0
+    pixels = outline.reshape(visible.shape[0] // sampling, sampling, -1, sampling)
+    return 0.45 * pixels.mean(axis=(1, 3))
 
 
 def render_bands() -> Array:
@@ -179,6 +180,7 @@ def render_bands() -> Array:
     rows = round(HERO[3] * density)
     depth = np.linspace(RADIUS, -RADIUS, 6000)[:, None]  # fine enough to leave no gaps
     strips = []
+    depths = []
     for pixels in np.array_split(np.arange(round(HERO[2] * DPI)), 60):
         columns = (sampling * pixels[:, None] + np.arange(sampling)).ravel()
         across = ((columns + 0.5) / density - ORIGIN[0]) / K_SCALE
@@ -191,6 +193,8 @@ def render_bands() -> Array:
         row = np.floor(height[step, column, band] * density).astype(int)
         nearest = np.full((rows, columns.size), -1)
         nearest[row, column] = 2 * step + band
+        # Place the background one full depth range behind the bands for the outline.
+        depths.append(np.where(nearest < 0, -len(depth), nearest // 2).astype(np.int16))
         row, column = np.nonzero(nearest >= 0)
         step, band = np.divmod(nearest[row, column], 2)
         strip = np.zeros((rows, columns.size, 4))
@@ -199,6 +203,8 @@ def render_bands() -> Array:
         strips.append(strip.reshape(rows // sampling, sampling, -1, sampling, 4).mean(axis=(1, 3)))
     image = np.concatenate(strips, axis=1)
     image[..., :3] /= np.maximum(image[..., 3:], 1e-9)  # the colors were weighted by coverage
+    ink = outline_ink(np.concatenate(depths, axis=1), len(depth), sampling)
+    image[..., :3] += (mcolors.to_rgb(INK) - image[..., :3]) * ink[..., None]
     image[..., :3] = np.round(image[..., :3] * 100.0) / 100.0  # unseen, but the file shrinks
     return image
 
@@ -266,8 +272,7 @@ def upright(name: str) -> str:
 def label_map(ax: Axes, x: float, y: float, text: str, value: float, **scale: Any) -> None:
     """Write a label on a map, with a halo in the color of its value that interrupts lines."""
     halo = withStroke(linewidth=4.5, foreground=scale["cmap"](scale["norm"](value)))
-    color = "white" if abs(value) > 8 else "black"  # readable on the darkest Hall colors
-    ax.text(x, y, text, color=color, ha="center", va="center_baseline", path_effects=[halo])
+    ax.text(x, y, text, ha="center", va="center_baseline", path_effects=[halo])
 
 
 def draw_hero(ax: Axes) -> None:
@@ -276,7 +281,7 @@ def draw_hero(ax: Axes) -> None:
     ax.set_axis_off()
     ax.imshow(render_bands(), extent=(0.0, HERO[2], 0.0, HERO[3]), zorder=2, **IMAGE)
     for x, y, name in ((1.9, 3.7, "Conduction band"), (1.7, 2.4, "Valence band")):
-        ax.text(x, y, name, color="white", ha="center", va="center", zorder=3)
+        ax.text(x, y, name, ha="center", va="center", zorder=3)
     # The floor is drawn in wave vectors, which this map lays flat below the bands.
     lay = Affine2D([
         [K_SCALE * RIGHT[0], K_SCALE * RIGHT[1], ORIGIN[0]],
@@ -291,7 +296,17 @@ def draw_hero(ax: Axes) -> None:
     extent = (-2.6, 2.6, -2.6, 2.6)
     tint = ax.imshow(energy, extent=extent, transform=floor, alpha=0.4, **IMAGE, **ENERGY)
     levels = np.arange(0.5, 3.0, 0.5)
-    lines = ax.contour(k, k, energy, levels, transform=floor, linewidths=0.8, zorder=0.5, **ENERGY)
+    lines = ax.contour(
+        k,
+        k,
+        energy,
+        levels,
+        transform=floor,
+        linewidths=0.6,
+        zorder=0.5,
+        colors=CONDUCTION.edge,
+        alpha=0.7,
+    )
     for artist in (tint, lines):
         artist.set_clip_path(cut, floor)
     edge: dict[str, Any] = {"fill": False, "edgecolor": INK, "joinstyle": "round"}
@@ -300,7 +315,8 @@ def draw_hero(ax: Axes) -> None:
     for x, y in lay.transform(CORNERS[[0, 3, 4, 5]]):  # the others are hidden behind the bands
         ax.plot([x, x], [y, y - ENERGY_SCALE * FLOOR], zorder=1.5, **mpp.REFERENCE_LINE)
     names = {"\u0393": GAMMA, "M": M_POINT, "K": K_POINT}
-    for (name, point), offset in zip(names.items(), ((-0.1, 0.05), (0.14, -0.05), (0.1, -0.08))):
+    ax.scatter(*lay.transform(list(names.values())).T, **SYMMETRY_POINTS)
+    for (name, point), offset in zip(names.items(), ((-0.1, 0.05), (0.11, -0.06), (0.16, -0.12))):
         x, y = lay.transform(point) + offset
         ax.text(x, y, upright(name), ha="center", va="center")
 
@@ -325,9 +341,11 @@ def draw_dirac(ax: Axes) -> None:
     q = np.linspace(-HALF, HALF, 360)
     energy = np.abs(structure_factor(*np.meshgrid(K_POINT[0] + q, K_POINT[1] + q)))
     ax.imshow(energy, extent=(-HALF, HALF, -HALF, HALF), **IMAGE, **ENERGY)
-    for angle in np.radians([60.0, 180.0, 300.0]):  # the edges of the zones end at M points
-        length = np.array([0.0, K_LENGTH / 2.0])
-        ax.plot(length * np.cos(angle), length * np.sin(angle), color=INK, linewidth=0.5)
+    angles = np.radians([60.0, 180.0, 300.0])
+    ends = K_LENGTH / 2.0 * np.array([np.cos(angles), np.sin(angles)])  # the three M points
+    for x, y in ends.T:
+        ax.plot([0.0, x], [0.0, y], color=INK, linewidth=0.5)
+    ax.scatter(*np.column_stack([ends, [0.0, 0.0]]), **SYMMETRY_POINTS)  # M and K
     levels = [0.4, 0.7, 1.0]
     ax.contour(q, q, energy, levels, colors=[INK], linewidths=[0.8, 0.8, 1.2])
     for level, label in zip(levels, ("$0.4t$", "$0.7t$", "$E = t$")):
@@ -340,9 +358,23 @@ def draw_dirac(ax: Axes) -> None:
     # An arrow is the phase of B against A, up to a constant, with the way down the bond between them.
     bond = np.exp(-1j * LATTICE / np.sqrt(3.0) * points[1])
     phase = -np.angle(structure_factor(*(K_POINT[:, None] + points)) * bond)
-    arrows: dict[str, Any] = {"pivot": "mid", "color": "white", "scale": 11.0, "width": 0.01}
-    ax.quiver(*points, np.cos(phase), np.sin(phase), zorder=3, **arrows)
-    ax.text(-0.82, -0.8, "Pseudospin", color="white", va="center")
+    # The white edge separates the arrows from the zone edges directly under three of them.
+    ax.quiver(
+        *points,
+        np.cos(phase),
+        np.sin(phase),
+        pivot="mid",
+        color=INK,
+        edgecolors="white",
+        linewidths=0.55,
+        scale=11.0,
+        width=0.0115,
+        headlength=4,
+        headaxislength=4,
+        headwidth=3.5,
+        zorder=3,
+    )
+    ax.text(-0.84, -0.8, "Pseudospin", va="center")
     ticks = np.linspace(-HALF, HALF, 7)
     ax.set(xticks=ticks, yticks=ticks)
     ax.set(xlabel="$q_x$ (\u00c5$^{-1}$)", ylabel="$q_y$ (\u00c5$^{-1}$)")
@@ -376,9 +408,9 @@ def draw_bands(ax: Axes) -> None:
     energy, cone = np.abs(structure_factor(kx, ky)), VELOCITY * np.abs(distance - ticks[2])
     near = cone < 1.0  # the energy of the saddle points, where the linear theory ends
     frame = Rectangle((0.0, -3.5), ticks[-1], 7.0, transform=ax.transData)
-    for sign in (1.0, -1.0):
+    for sign, pair in ((1.0, CONDUCTION), (-1.0, VALENCE)):
         points = np.column_stack([distance, sign * energy])
-        (casing,) = ax.plot(*points.T, color=INK, linewidth=2.8)
+        (casing,) = ax.plot(*points.T, color=pair.edge, linewidth=2.8)
         segments = list(np.stack([points[:-1], points[1:]], axis=1))
         line = LineCollection(segments, linewidths=1.8, capstyle="round", **ENERGY)
         line.set_array(sign * energy[1:])
@@ -415,7 +447,7 @@ def draw_butterfly(ax: Axes, cax: Axes) -> None:
     hall = hall_conductance(3.0, round(BUTTERFLY[3] * DPI / 2), cells, cells // 2)
     hall = np.concatenate([hall, -hall[:, ::-1]], axis=1)  # the fluxes f and 1 - f
     image = ax.imshow(hall, extent=(0.0, 1.0, -3.0, 3.0), **IMAGE, **HALL)
-    for color, width in (("white", 2.0), (INK, 0.8)):  # the enlarged window
+    for color, width in (("white", 2.5), (INK, 1.0)):  # the enlarged window
         ax.add_patch(Rectangle((0.0, -1.0), LOW_FLUX, 2.0, fill=False, ec=color, linewidth=width))
     for height, value in ((2.1, -2), (0.9, 2), (-0.9, -2), (-2.1, 2)):
         for flux, sign in ((0.25, 1), (0.75, -1)):
@@ -434,21 +466,29 @@ def draw_bar(cax: Axes, mappable: ScalarMappable, label: str, **kwargs: Any) -> 
     cax.tick_params(length=2.5)
 
 
-fig = plt.figure(figsize=FIGURE)
-draw_hero(mpp.add_axes_inches(fig, *HERO))
-draw_model(mpp.add_axes_inches(fig, *MODEL))
-dirac, landau = mpp.add_axes_inches(fig, *DIRAC), mpp.add_axes_inches(fig, *LANDAU)
-draw_dirac(dirac)
-draw_landau(landau)
-for ax in (dirac, landau):  # the two y labels share one line
-    ax.yaxis.set_label_coords(-0.2, 0.5)
-bands = mpp.add_axes_inches(fig, *BANDS)
-draw_bands(bands)
-draw_density(mpp.add_axes_inches(fig, *DENSITY, sharey=bands))
-hall_bar = mpp.add_axes_inches(fig, *HALL_BAR)
-draw_butterfly(mpp.add_axes_inches(fig, *BUTTERFLY, sharey=bands), hall_bar)
-bands.set_ylim(-3.0, 3.0)
-energy_bar = mpp.add_axes_inches(fig, *ENERGY_BAR)
-draw_bar(energy_bar, ScalarMappable(**ENERGY), "Energy $E/t$", ticklocation="left")
-mpp.assert_figure(fig, warnings_as_errors=True)
-save(fig, "showcase_graphene")
+def main() -> None:
+    """Draw the bands and spectrum, check the layout and save the figure."""
+    require_arial()
+    plt.style.use(PERSONAL)
+    fig = plt.figure(figsize=FIGURE)
+    draw_hero(mpp.add_axes_inches(fig, *HERO))
+    draw_model(mpp.add_axes_inches(fig, *MODEL))
+    dirac, landau = mpp.add_axes_inches(fig, *DIRAC), mpp.add_axes_inches(fig, *LANDAU)
+    draw_dirac(dirac)
+    draw_landau(landau)
+    for ax in (dirac, landau):  # the two y labels share one line
+        ax.yaxis.set_label_coords(-0.2, 0.5)
+    bands = mpp.add_axes_inches(fig, *BANDS)
+    draw_bands(bands)
+    draw_density(mpp.add_axes_inches(fig, *DENSITY, sharey=bands))
+    hall_bar = mpp.add_axes_inches(fig, *HALL_BAR)
+    draw_butterfly(mpp.add_axes_inches(fig, *BUTTERFLY, sharey=bands), hall_bar)
+    bands.set_ylim(-3.0, 3.0)
+    energy_bar = mpp.add_axes_inches(fig, *ENERGY_BAR)
+    draw_bar(energy_bar, ScalarMappable(**ENERGY), "Energy $E/t$", ticklocation="left")
+    mpp.assert_figure(fig, warnings_as_errors=True)
+    save(fig, "showcase_graphene")
+
+
+if __name__ == "__main__":
+    main()

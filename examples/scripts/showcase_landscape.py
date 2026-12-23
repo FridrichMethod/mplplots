@@ -19,7 +19,7 @@ from typing import Any, NamedTuple
 
 import matplotlib.pyplot as plt
 import numpy as np
-from _common import PERSONAL, require_arial, save
+from _common import APRICOT, BLUE, CORAL, PERSONAL, PURPLE, ROSE, require_arial, save
 from matplotlib.axes import Axes
 from matplotlib.collections import LineCollection
 from matplotlib.colors import LinearSegmentedColormap
@@ -59,22 +59,17 @@ BANDWIDTH = 0.025  # of the Gaussian kernel that averages the density around the
 CORE = 0.15  # the radius of the discs around A and B that a transition path connects
 ALONG = np.linspace(0.0, 1.0, 301)  # progress at the images of the path
 
-# Cold colors mean free energy, from dark basins to white plateaus, and warm colors progress along
-# the path. Lightness is monotonic in both ramps, so they also read in grayscale.
-BLUE = mpp.ColorPair(fill="#c3d9ec", edge="#2f6fa8")
-TEAL = mpp.ColorPair(fill="#bfe3df", edge="#1f8a83")
-OCHER = mpp.ColorPair(fill="#f0dcae", edge="#b07d1a")
-CORAL = mpp.ColorPair(fill="#f4c9bd", edge="#c8553d")
-ROSE = mpp.ColorPair(fill="#efc6da", edge="#b8447a")
-PURPLE = mpp.ColorPair(fill="#c7c5dc", edge="#634895")
-INK = mpp.darken(BLUE.edge, 0.65)  # the dark end of the map, for the lines drawn over it
+# Cool colors mean free energy, from blue basins to white plateaus, and warm colors progress along
+# the path. Both ramps keep their lightness order after conversion to 8-bit RGB.
+INK = mpp.darken(BLUE.edge, 0.4)
 CAP = 8.0  # k_B T; the map is white from here on
-ENERGY_STOPS = [(0.0, INK), (0.3, BLUE.edge), (0.78, TEAL.fill), (1.0, "white")]
-# Steps of 0.06 k_B T are too small to see, and they shrink the files.
-ENERGY_MAP = LinearSegmentedColormap.from_list("energy", ENERGY_STOPS, N=128)
+ENERGY_STOPS = ["#82a9dd", "#a8cfee", "#b8eede", "white"]
+ENERGY_MAP = LinearSegmentedColormap.from_list("energy", ENERGY_STOPS, N=96)
 ENERGY_SCALE: dict[str, Any] = {"vmin": 0.0, "vmax": CAP, "interpolation": "bilinear"}
-PROGRESS_STOPS = [mpp.lighten(OCHER.edge, 0.2), CORAL.edge, ROSE.edge, PURPLE.edge]
-PROGRESS_MAP = LinearSegmentedColormap.from_list("progress", PROGRESS_STOPS)
+PROGRESS_STOPS = [APRICOT.edge, CORAL.edge, ROSE.edge, PURPLE.edge]
+PROGRESS_MAP = LinearSegmentedColormap.from_list("progress", PROGRESS_STOPS, N=37)
+PATH_WIDTH = 3.5
+STOP_NAMES = ("A", "TS$_1$", "C", "TS$_2$", "B")
 
 # The layout in inches: the left, bottom, width and height of each axes. On the map a tick interval
 # of 0.3 is 0.5 in long along x and y, and the axes of F(x) and F(y) have the same length.
@@ -92,7 +87,7 @@ KT_UNIT = r"($k_\mathrm{B}T$)"
 SAMPLED: dict[str, Any] = {
     "fmt": "o",
     "color": "black",
-    "markersize": 2.0,
+    "markersize": 2.5,
     "markerfacecolor": "white",
     "markeredgewidth": 0.5,
     "elinewidth": 0.8,
@@ -214,24 +209,35 @@ def draw_map(ax: Axes, landscape: Landscape, tracks: Floats) -> None:
     """Draw the landscape with two transition paths, the minimum path and the named states."""
     extent = (*outer_edges(GRID_X), *outer_edges(GRID_Y))
     ax.imshow(landscape.energy, ENERGY_MAP, extent=extent, origin="lower", **ENERGY_SCALE)
-    lines: dict[str, Any] = {"colors": "white", "linewidths": 0.5, "alpha": 0.55}
+    lines: dict[str, Any] = {"colors": "white", "linewidths": 0.7, "alpha": 0.95}
     ax.contour(GRID_X, GRID_Y, landscape.energy, np.arange(1.0, CAP + 0.5), **lines)  # per k_B T
     for walker in SHOWN_PATHS:  # each segment is one time step of its first transition
         crossing = transition_path(tracks[walker], landscape.path)
         ax.plot(*crossing, color=INK, linewidth=0.5, alpha=0.8, rasterized=True)
-    ax.plot(*landscape.path, color="white", linewidth=5.5, solid_capstyle="round")
-    graded_line(ax, landscape.path, ALONG, 3.5, capstyle="round")
+    ax.plot(*landscape.path, color="white", linewidth=PATH_WIDTH + 2.0, solid_capstyle="round")
+    graded_line(ax, landscape.path, ALONG, PATH_WIDTH, capstyle="round")
 
-    # White tags, like the casing of the path, keep the names clear of isolines and threads.
-    tag = {"boxstyle": "round,pad=0.12,rounding_size=0.25", "facecolor": "white", "linewidth": 0.0}
-    names = ("State A", "TS$_1$", "State C", "TS$_2$", "State B")
-    offsets = ((0.0, 13.0), (-18.0, -4.0), (0.0, 13.0), (18.0, 4.0), (0.0, 13.0))
-    for stop, label, offset in zip(landscape.stops, names, offsets):
+    # Label the minima inside their markers. Offset the saddle labels clear of both tracks.
+    for stop, label in zip(landscape.stops[::2], STOP_NAMES[::2], strict=True):
         (x, y), edge = landscape.path[:, stop], PROGRESS_MAP(ALONG[stop])
-        marker, size = ("D", 18.0) if label.startswith("TS") else ("o", 36.0)
-        ax.scatter(x, y, size, "white", marker=marker, edgecolor=edge, linewidths=1.2, zorder=3)
-        place: dict[str, Any] = {"textcoords": "offset points", "ha": "center", "va": "center"}
-        ax.annotate(label, (x, y), offset, bbox=tag, **place)
+        ax.scatter(x, y, 144.0, "white", marker="o", edgecolor=edge, linewidths=1.2, zorder=3)
+        ax.text(x, y, label, ha="center", va="center_baseline", color=INK, zorder=4)
+    tag = {"boxstyle": "round,pad=0.12,rounding_size=0.25", "facecolor": "white", "linewidth": 0.0}
+    leader = {"arrowstyle": "-", "color": INK, "linewidth": 0.5, "shrinkA": 0, "shrinkB": 4}
+    for stop, label in zip(landscape.stops[1::2], STOP_NAMES[1::2], strict=True):
+        (x, y), edge = landscape.path[:, stop], PROGRESS_MAP(ALONG[stop])
+        ax.scatter(x, y, 25.0, "white", marker="D", edgecolor=edge, linewidths=1.2, zorder=3)
+        ax.annotate(
+            label,
+            (x, y),
+            (-15, -20),
+            textcoords="offset points",
+            ha="center",
+            va="center",
+            color=INK,
+            bbox=tag,
+            arrowprops=leader,
+        )
     ax.set(xlim=X_VIEW, ylim=Y_VIEW, xlabel="$x$", ylabel="$y$", aspect="auto")
     ax.xaxis.set_major_locator(MultipleLocator(0.3))
     ax.yaxis.set_major_locator(MultipleLocator(0.3))
@@ -278,7 +284,7 @@ def draw_profile(ax: Axes, landscape: Landscape, times: Floats) -> None:
     sampled, errors = sampled_energy(kernel_mean(times, landscape.path[:, ::15]) / peak)
     ax.errorbar(ALONG[::15], sampled, yerr=errors, **SAMPLED)
     ax.set(xlim=(0.0, 1.0), ylim=(0.0, 6.0), ylabel=f"$F$ {KT_UNIT}")
-    ax.set_xticks(ALONG[landscape.stops], ["A", "TS$_1$", "C", "TS$_2$", "B"])
+    ax.set_xticks(ALONG[landscape.stops], STOP_NAMES)
     ax.xaxis.set_minor_locator(NullLocator())
     ax.set_xlabel("Progress along the path")
 
@@ -287,7 +293,7 @@ def draw_trace(ax: Axes, landscape: Landscape, track: Floats) -> None:
     """Draw y of one walker against time, colored by its progress along the path."""
     shown = track[:, BURN_IN::STRIDE]
     points = np.stack([np.arange(shown.shape[1]) * STRIDE * DT, shown[1]])
-    graded_line(ax, points, progress_of(shown, landscape.path), 0.4, rasterized=True)
+    graded_line(ax, points, progress_of(shown, landscape.path), 0.55, rasterized=True)
     ax.set(xlim=(0.0, STEPS * DT), ylim=(-0.8, 2.4), xlabel="Time $t$ ($1/D$)", ylabel="$y$")
     ax.xaxis.set_major_locator(MultipleLocator(10.0))
     ax.yaxis.set_major_locator(MultipleLocator(0.8))
@@ -302,10 +308,18 @@ def draw_occupancy(ax: Axes, landscape: Landscape, times: Floats) -> None:
     time = 100.0 * np.stack([times[:, mask].sum(axis=1) for mask in masks], axis=1)
     sampled, half = mean_and_interval(time)
     height = landscape.path[1, minima]
-    ax.barh(height, exact, 0.32, color=PROGRESS_MAP(ALONG[minima]), linewidth=0.0)
+    colors = PROGRESS_MAP(ALONG[minima])
+    ax.barh(
+        height,
+        exact,
+        0.32,
+        color=[mpp.lighten(c, 0.45) for c in colors],
+        edgecolor=colors,
+        linewidth=0.6,
+    )
     ax.errorbar(sampled, height, xerr=half, **SAMPLED)
     ax.set(xlim=(0.0, 100.0), ylim=(-0.8, 2.4), xlabel="Occupancy (%)")
-    ax.set_yticks(height, ["A", "C", "B"])
+    ax.set_yticks(height, STOP_NAMES[::2])
     ax.tick_params(axis="y", length=0.0, pad=2.0)
     ax.yaxis.set_minor_locator(NullLocator())
 
@@ -327,7 +341,7 @@ def draw(landscape: Landscape, tracks: Floats) -> Figure:
 
     # A key of short pieces, which overlap so that no seams show, stands for the graded path.
     ribbon = tuple(
-        Line2D([], [], color=color, linewidth=3.5, solid_capstyle="butt")
+        Line2D([], [], color=color, linewidth=PATH_WIDTH, solid_capstyle="butt")
         for color in PROGRESS_MAP(np.linspace(0.0, 1.0, 16))
     )
     joined: dict[str, Any] = {"handler_map": {tuple: HandlerTuple(ndivide=None, pad=-0.05)}}
@@ -349,7 +363,7 @@ def draw(landscape: Landscape, tracks: Floats) -> Figure:
 if __name__ == "__main__":
     require_arial()
     plt.style.use(PERSONAL)
-    pairs = {"blue": BLUE, "teal": TEAL, "ocher": OCHER, "coral": CORAL, "rose": ROSE}
+    pairs = {"blue": BLUE, "apricot": APRICOT, "coral": CORAL, "rose": ROSE}
     if problems := mpp.check_palette({**pairs, "purple": PURPLE}):
         raise SystemExit("The palette breaks the palette rules:\n" + "\n".join(problems))
     solved = solve_landscape()

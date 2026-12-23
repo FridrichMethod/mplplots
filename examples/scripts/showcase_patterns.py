@@ -13,7 +13,7 @@ of ``v`` to one. Every image shows ``v``, integrated here from seeded random spo
   pattern of its own ``(k, F)``. The curves come from linear stability analysis: the uniform state
   with ``v > 0`` ends at the saddle-node curve and turns unstable at the other two. This is a
   snapshot: the waves and the replicating spots never settle, the stripes still rearrange slowly,
-  and how far the pattern reaches into the dark region depends on the random spots.
+  and how far the pattern reaches into the white region depends on the random spots.
 - The three fields on the right are periodic simulations at the points of the map with the same
   symbols. The strips below show their radially averaged power spectra, each divided by its marked
   peak, with the wavelength of that peak, which a finer grid changes by up to 3%.
@@ -26,7 +26,7 @@ from typing import Any
 
 import matplotlib.pyplot as plt
 import numpy as np
-from _common import PERSONAL, require_arial, save
+from _common import CORAL, PERSONAL, require_arial, save
 from matplotlib.axes import Axes
 from matplotlib.colors import ListedColormap, to_rgb
 from matplotlib.figure import Figure
@@ -72,31 +72,37 @@ FIELD_CELLS, DRAWN_CELLS = 240, 50  # the side of a periodic field and of the co
 PULSE_RATES, PULSE_TIME, PULSE_HALF = (0.0585, 0.033), 5000.0, 300.0
 Q_MAX = 0.25
 
-SAMPLE = mpp.ColorPair(fill="#bfe3df", edge="#1f8a83")  # the simulations at a single (k, F)
+SAMPLE = CORAL  # the simulations at a single (k, F)
 if problems := mpp.check_palette({"sample": SAMPLE}):
     raise SystemExit("The palette breaks the palette rules:\n" + "\n".join(problems))
-RAMP = ("#08101f", "#17305c", "#3f5a9e", "#8a6fb0", "#d98a94", "#f6c79e", "#fff6dc")
+RAMP = ("#ffffff", "#e9f8f4", "#bde8e0", "#a9d5f0", "#b9c0e9", "#af94d1", "#8767b2")
 V_MAX, LEVELS = 0.5, 180  # the top of the color scale and its steps; more make a larger file
 Options = dict[str, Any]  # keyword arguments that are passed on to Matplotlib
-SYMBOL: Options = {"markersize": 7.0, "markerfacecolor": SAMPLE.edge, "markeredgecolor": "white"}
-# The casing keeps white lines clear of a pattern.
-CASING: list[AbstractPathEffect] = [withStroke(linewidth=2.4, foreground=RAMP[0])]
+SYMBOL: Options = {"markersize": 7.5, "markerfacecolor": SAMPLE.edge, "markeredgecolor": "white"}
+INK = "#3a414c"  # dark stability curves with a thin white edge over the patterns
+CASING: list[AbstractPathEffect] = [withStroke(linewidth=2.2, foreground="white")]
 
 
 def lightness_ramp(colors: tuple[str, ...]) -> ListedColormap:
-    """Return a color map from dark to light through ``colors`` whose lightness L* grows evenly.
+    """Return a color map from white to lavender with evenly decreasing lightness L*.
 
-    It is smoothed, since a kink at one of the colors would show as a band in a gradient.
+    Smooth the transitions between hues. Reflect the ramp about its endpoints to keep zero white.
     """
-    luminance = np.array([1.05 / mpp.contrast_ratio(color) - 0.05 for color in colors])
-    levels = 116.0 * np.cbrt(luminance) - 16.0
-    window = np.hanning(LEVELS // 7)
-    step = (levels[-1] - levels[0]) / (LEVELS - 1)
-    margin = (len(window) - 1) / 2.0
-    even = levels[0] + step * np.arange(-margin, LEVELS + margin)
+    luminance = np.array([mpp.relative_luminance(color) for color in colors])
+    levels = 116.0 * (1.0 - np.cbrt(luminance))  # 100 - L*
+    even = np.linspace(levels[0], levels[-1], LEVELS)
+    radius = LEVELS // 14
+    window = np.hanning(2 * radius + 1)
     channels = np.array([to_rgb(color) for color in colors]).T
-    smooth = [np.convolve(np.interp(even, levels, c), window, "valid") for c in channels]
-    return ListedColormap(np.array(smooth).T / window.sum(), "dusk")
+    smooth = []
+    for channel in channels:
+        ramp = np.interp(even, levels, channel)
+        padded = np.pad(ramp, radius, mode="reflect", reflect_type="odd")
+        smooth.append(np.convolve(padded, window / window.sum(), "valid"))
+    return ListedColormap(np.clip(np.column_stack(smooth), 0.0, 1.0), "lavender")
+
+
+CONCENTRATION = lightness_ramp(RAMP)
 
 
 def add_neighbors(flat: Field, columns: int, out: Field) -> None:
@@ -237,16 +243,16 @@ def show(ax: Axes, field: Field, extent: Extent, dpi: int = IMAGE_DPI) -> AxesIm
         raise ValueError(f"v reaches {field.max():.3f}, beyond the color scale")
     box, pixels_per_dot = ax.get_window_extent(), dpi / ax.figure.dpi
     shape = round(box.height * pixels_per_dot), round(box.width * pixels_per_dot)
-    options: dict[str, Any] = {"cmap": lightness_ramp(RAMP), "vmin": 0.0, "vmax": V_MAX}
+    options: dict[str, Any] = {"cmap": CONCENTRATION, "vmin": 0.0, "vmax": V_MAX}
     options |= {"extent": extent, "origin": "lower", "aspect": "auto"}
     image = ax.imshow(resample(field, shape), interpolation="none", **options)  # already smooth
     ax.set(xlim=extent[:2], ylim=extent[2:])  # fixed, so nothing drawn later moves them
     return image
 
 
-def draw_scale_bar(fig: Figure, x: float, y: float, length: int, width: float, color: str) -> None:
+def draw_scale_bar(fig: Figure, x: float, y: float, length: int, width: float) -> None:
     """Draw a scale bar ``width`` wide with its right end at (x, y), all in inches."""
-    inches: dict[str, Any] = {"transform": fig.dpi_scale_trans, "color": color}
+    inches: dict[str, Any] = {"transform": fig.dpi_scale_trans, "color": "black"}
     fig.add_artist(Line2D([x - width, x], [y, y], linewidth=1.2, solid_capstyle="butt", **inches))
     fig.text(x - width / 2.0, y - 0.03, f"{length}", ha="center", va="top", **inches)
 
@@ -258,30 +264,29 @@ def draw_map(fig: Figure, field: Field) -> None:
     kill, feed = np.linspace(*KILL, 800), np.linspace(*FEED, 800)
     curves = stability_curves(kill, feed[:, None])
     for (name, values), dashes in zip(curves.items(), (":", "-", "--")):
-        line: Options = {"linestyles": dashes, "linewidths": 1.0, "colors": "white"}
+        line: Options = {"linestyles": dashes, "linewidths": 1.0, "colors": INK}
         ax.contour(kill, feed, values, [0.0], **line).set_path_effects(CASING)
-        key: Options = {"color": "white", "linestyle": dashes, "linewidth": 1.0}
+        key: Options = {"color": INK, "linestyle": dashes, "linewidth": 1.0}
         # A butt cap makes the solid key as long as the dashed keys.
         ax.plot([], [], label=name, solid_capstyle="butt", path_effects=CASING, **key)
-    mpp.legend_inches(ax, *CURVE_KEY, handlelength=1.95)  # ends after a whole dash
+    mpp.legend_inches(ax, *CURVE_KEY, handlelength=2.15)  # ends after a whole dash
     ax.text(0.0520, 0.0455, "Uniform, $v > 0$", ha="center")
-    ax.text(0.0655, 0.0220, "Uniform, $v = 0$", ha="center", color="white")
-    ax.text(0.0528, 0.0107, "Waves", color="white")
+    ax.text(0.0653, 0.0210, "Uniform, $v = 0$", ha="center")
     pointer = {"arrowstyle": "-", "linewidth": 0.8, "shrinkA": 0, "shrinkB": 0}
     ax.annotate("Holes", (0.0600, 0.0481), (0.0570, 0.0530), ha="center", arrowprops=pointer)
+    ax.annotate("Waves", (0.0537, 0.0124), (0.0556, 0.0111), ha="center", arrowprops=pointer)
     for *rates, symbol in (*FIELDS.values(), (*PULSE_RATES, "D")):
         ax.plot(*rates, symbol, **SYMBOL)
     mpp.auto_ticks(ax, left=KILL[0], right=KILL[1], bottom=FEED[0], top=FEED[1])
     ax.xaxis.set_major_locator(MultipleLocator(0.004))
     ax.set(xlabel="Kill rate $k$", ylabel="Feed rate $F$")
-    draw_scale_bar(fig, 3.45, 2.75, 200, 200 / (MAP_CELLS_PER_INCH * DX), "white")
+    draw_scale_bar(fig, 3.45, 2.75, 200, 200 / (MAP_CELLS_PER_INCH * DX))
 
     cax = mpp.add_axes_inches(fig, **COLOR_BAR)
-    bar = fig.colorbar(image, cax=cax, orientation="horizontal", ticks=[0.0, 0.2, 0.4])
-    bar.outline.set(linewidth=0.6, edgecolor="white")
-    cax.tick_params(which="both", colors="white")
+    bar = fig.colorbar(image, cax=cax, orientation="horizontal", ticks=np.linspace(0.0, V_MAX, 6))
+    bar.outline.set_linewidth(0.6)
     cax.tick_params(length=2.5)
-    bar.set_label("Autocatalyst $v$", color="white")
+    bar.set_label("Autocatalyst $v$")
 
 
 def draw_field(fig: Figure, index: int, field: Field) -> None:
@@ -295,7 +300,7 @@ def draw_field(fig: Figure, index: int, field: Field) -> None:
     ax.text(0.12, -0.09, name, transform=ax.transAxes, va="center_baseline")
     if index == 0:  # one scale bar serves the three fields
         right = FIELD_LEFT + FIELD_SIZE
-        draw_scale_bar(fig, right, bottom - 0.05, 50, 50 / side * FIELD_SIZE, "black")
+        draw_scale_bar(fig, right, bottom - 0.05, 50, 50 / side * FIELD_SIZE)
 
 
 def draw_spectrum(fig: Figure, index: int, snapshots: list[Field]) -> Axes:
@@ -312,8 +317,11 @@ def draw_spectrum(fig: Figure, index: int, snapshots: list[Field]) -> Axes:
     ax.set(xlim=(0.0, Q_MAX), ylim=(0.0, 1.1), yticks=[])
     ax.xaxis.set_major_locator(MultipleLocator(0.05))
     ax.spines.left.set_visible(False)
-    ax.text(q[peak] + 0.02, 0.75, rf"$\lambda \approx {2.0 * np.pi / q[peak]:.0f}$")
-    ax.text(Q_MAX, 0.75, name, ha="right")
+    # Match each strip to its symbol on the map and line up the wavelengths for comparison.
+    label = rf"$\lambda \approx {2.0 * np.pi / q[peak]:.0f}$"
+    ax.plot(0.04, 0.75, FIELDS[name][2], transform=ax.transAxes, **SYMBOL)
+    ax.text(0.09, 0.75, name, transform=ax.transAxes, va="center_baseline")
+    ax.text(0.97, 0.75, label, transform=ax.transAxes, va="center_baseline", ha="right")
     ax.tick_params(labelbottom=index == len(FIELDS) - 1)
     return ax
 
@@ -323,7 +331,7 @@ def draw_pulse(fig: Figure, history: Field) -> None:
     ax = mpp.add_axes_inches(fig, **PULSE)
     show(ax, history, (0.0, PULSE_TIME, -PULSE_HALF, PULSE_HALF))
     ax.plot(170, 245, "D", **SYMBOL)
-    ax.text(360, 245, "Replicating pulse, one dimension", color="white", va="center_baseline")
+    ax.text(360, 245, "Replicating pulse, one dimension", va="center_baseline")
     ax.yaxis.set_major_locator(MultipleLocator(100))
     ax.set(xlabel="Time $t$", ylabel="Position $x$")
 

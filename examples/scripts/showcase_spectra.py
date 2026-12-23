@@ -21,12 +21,13 @@ last step gives the 95% confidence intervals. The fit starts with the time const
 increasing order along the chain, and this order is an assumption: the data fix the three
 lifetimes, but every order of them fits equally well, each with other spectra.
 
-- The map is the simulated data, one cell per delay and wavelength; the delay axis is linear up
+- The map shows one simulated value per delay and wavelength. Contours follow the global fit
+  at 2, 4 and 6 mOD above zero (solid) and below zero (dashed). The delay axis is linear up
   to 1 ps and logarithmic from there. The panel below it and the panel beside it cut the map at
   the carets of the same color and share its axes, and the color bar is the axis of the panel
   above it. Each species has its cuts where it shows best, at the sampled delay of its largest
   fitted population, written over its caret, and at the maximum of its fitted spectrum, and the
-  gray cut follows the bleach, where the sum of the fitted spectra is lowest. Dots are the
+  gray cut follows the bleach, where the sum of the fitted spectra is lowest. Symbols are the
   simulated data, lines the fit.
 - The bottom row compares the fit with what the data were made from, the spectra and the time
   constants with their 95% confidence intervals, and shows the singular values of the data and
@@ -38,11 +39,13 @@ from typing import Any, NamedTuple
 
 import matplotlib.pyplot as plt
 import numpy as np
-from _common import PERSONAL, require_arial, save
+from _common import APRICOT, BLUE, CORAL, PERSONAL, PURPLE, TEAL, require_arial, save
 from matplotlib.artist import Artist
 from matplotlib.axes import Axes
 from matplotlib.collections import QuadMesh
+from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.figure import Figure
+from matplotlib.legend_handler import HandlerTuple
 from matplotlib.lines import Line2D
 from matplotlib.markers import CARETDOWN, CARETLEFT
 from matplotlib.offsetbox import AnchoredOffsetbox, HPacker, TextArea, VPacker
@@ -73,13 +76,29 @@ BANDS: dict[str, list[Band]] = {  # besides the bleach: emission is negative, ab
 START = np.array([0.3, 10.0, 300.0])
 COMPONENTS = 8  # the singular values shown
 
-# One hue per species, which its cuts through the map share; gray is the bleach of all three,
-# dark enough to differ from the teal for a reader who does not tell red from green.
-OCHER = mpp.ColorPair(fill="#f0dcae", edge="#b07d1a")
-TEAL = mpp.ColorPair(fill="#bfe3df", edge="#1f8a83")
-PURPLE = mpp.ColorPair(fill="#c7c5dc", edge="#634895")
-GRAY = mpp.ColorPair(fill="#cccccc", edge="#4d4d4d")
-SPECIES = dict(zip(BANDS, (OCHER, TEAL, PURPLE)))
+# Each species keeps its hue and marker across the cuts and the lifetime estimates.
+# Gray marks the bleach shared by all three species.
+GRAY = mpp.ColorPair(fill="#cccccc", edge="#64676c")
+SPECIES = dict(zip(BANDS, (APRICOT, TEAL, PURPLE)))
+MARKERS = {APRICOT: "o", TEAL: "s", PURPLE: "D", GRAY: "^"}
+
+# Give positive and negative signals similar lightness at the same amplitude.
+# The odd number of colors puts pure white at zero.
+ABSORPTION = LinearSegmentedColormap.from_list(
+    "absorption",
+    [
+        "#6c9dcd",
+        "#93bce1",
+        "#b9d9f2",
+        "#e1f0fc",
+        "white",
+        "#fce9e6",
+        "#f6c6bd",
+        "#eca69d",
+        "#d78380",
+    ],
+    N=257,
+)
 SCALE = 8.0  # mOD: the color scale and the axes of the cuts run from -SCALE to SCALE
 
 # The layout in inches: the left, bottom, width and height of each axes. The cuts are as long as
@@ -88,21 +107,22 @@ FIGURE = (7.0, 7.0)
 MAP, SLICES = (0.6, 3.8, 4.5, 2.9), (5.3, 3.8, 1.5, 2.9)
 TRACES, COLOR_BAR = (0.6, 2.4, 4.5, 1.25), (5.3, 3.55, 1.5, 0.1)
 SPECTRA, TIMES, VALUES = (0.6, 0.4, 2.4, 1.4), (3.8, 0.4, 1.3, 1.4), (5.6, 0.4, 1.2, 1.4)
-SCHEME, CUT_KEY = (5.3, 3.0), (5.3, 2.75)  # the upper left corners of the scheme and of its key
+SCHEME, CUT_KEY = (5.3, 3.1), (5.3, 2.8)  # the upper left corners of the scheme and of its key
+CONTOUR_KEY = (5.3, 2.45)
 SPECTRA_KEY, VALUES_KEY = (2.95, 0.45), (6.8, 1.8)  # a corner of each of the other legends
-DOTS: dict[str, Any] = {"marker": "o", "linestyle": "none", "markersize": 2.2}
-DOTS |= {"markeredgewidth": 0.4, "clip_on": False}  # a dot on an axis limit stays whole
+DOTS: dict[str, Any] = {"linestyle": "none", "markersize": 2.5, "alpha": mpp.SCATTER_ALPHA}
+DOTS |= {"markeredgewidth": 0.35, "clip_on": False}  # a dot on an axis limit stays whole
 # Where the cuts are named, beside their curves and away from the rows of the carets: the
 # wavelengths in ps and mOD on the traces, the delays in mOD and nm, with the side of the text.
-TRACE_LABELS = ((-0.5, 4.3), (25.0, 5.7), (200.0, 5.2), (10.0, -5.2))
+TRACE_LABELS = ((-0.5, 5.0), (25.0, 5.7), (200.0, 5.5), (10.0, -4.8))
 SLICE_LABELS = ((-2.6, 580.0, "right"), (3.2, 553.0, "left"), (2.5, 480.0, "left"))
 # The names on the map: the delay in ps, the wavelength in nm (None is that of the cut of this
 # color), the side of the text that is there, and the color, that of the species with the band.
 MAP_LABELS: dict[str, tuple[float, float | None, str, mpp.ColorPair]] = {
-    "Species A": (2.5, None, "left", OCHER),
-    "Species B": (130.0, None, "left", TEAL),
+    "Species A": (3.5, None, "left", APRICOT),
+    "Species B": (80.0, None, "left", TEAL),
     "Species C": (9000.0, None, "right", PURPLE),
-    "Stimulated emission": (0.05, 513.0, "left", OCHER),
+    "Stimulated emission": (0.9, 545.0, "left", APRICOT),
     "Bleach": (9000.0, None, "right", GRAY),
 }
 LINE = 11.0  # points from one line of text to the next
@@ -210,22 +230,32 @@ def delay_name(row: int) -> str:
 def draw_cut(
     ax: Axes, pair: mpp.ColorPair, dots: tuple[Array, Array], line: tuple[Array, Array]
 ) -> None:
-    """Draw simulated data as dots in the colors of ``pair`` and their fit as a line over them."""
-    ax.plot(*dots, markerfacecolor=pair.fill, markeredgecolor=pair.edge, **DOTS)
-    ax.plot(*line, color=pair.edge, linewidth=1.0)
+    """Draw simulated data as symbols and their fit as a line over them."""
+    ax.plot(
+        *dots, marker=MARKERS[pair], markerfacecolor=pair.fill, markeredgecolor=pair.edge, **DOTS
+    )
+    ax.plot(*line, color=pair.edge, linewidth=1.2)
 
 
-def draw_map(ax: Axes, data: Array, rows: list[int], columns: list[int]) -> QuadMesh:
-    """Draw the data as a map, with a caret at each delay and each wavelength that is cut.
-
-    The delays are written over their carets; the wavelengths are written on the traces.
-    """
+def draw_map(ax: Axes, data: Array, fit: Fit, rows: list[int], columns: list[int]) -> QuadMesh:
+    """Overlay fit contours on the data and mark each delay and wavelength cut with a caret."""
     if np.abs(data).max() > SCALE:
         raise ValueError(f"the data reach {np.abs(data).max():.2f} mOD, beyond the color scale")
     set_delay_axis(ax)
     edges = cell_edges(DELAYS, ax.xaxis.get_transform()), cell_edges(WAVELENGTHS)
-    scale: dict[str, Any] = {"cmap": "RdBu_r", "vmin": -SCALE, "vmax": SCALE}
+    scale: dict[str, Any] = {"cmap": ABSORPTION, "vmin": -SCALE, "vmax": SCALE}
     mesh = ax.pcolormesh(*edges, data.T, rasterized=True, **scale)
+    # Use a matching outline for the two faintest levels on white.
+    ax.contour(
+        DELAYS,
+        WAVELENGTHS,
+        (data - fit.residual).T,
+        levels=[-6, -4, -2, 2, 4, 6],
+        colors=["white", "white", BLUE.edge, CORAL.edge, "white", "white"],
+        linewidths=0.6,
+        linestyles=["dashed"] * 3 + ["solid"] * 3,
+        alpha=0.9,
+    )
     # A caret has its tip where it is plotted: on the upper or the right edge of the map.
     caret: dict[str, Any] = {"markeredgewidth": 0.0, "markersize": 6.0, "clip_on": False}
     above = caret | {"marker": CARETDOWN, "transform": ax.get_xaxis_transform()}
@@ -241,7 +271,9 @@ def draw_map(ax: Axes, data: Array, rows: list[int], columns: list[int]) -> Quad
     cut = dict(zip(pairs, WAVELENGTHS[columns]))
     for text, (delay, wavelength, side, pair) in MAP_LABELS.items():
         look: dict[str, Any] = {"color": mpp.darken(pair.edge, 0.3), "va": "center_baseline"}
-        ax.text(delay, cut[pair] if wavelength is None else wavelength, text, ha=side, **look)
+        y = cut[pair] if wavelength is None else wavelength
+        label = f"{text}\n{y:.0f} nm" if wavelength is None else text
+        ax.text(delay, y, label, ha=side, **look)
     ax.set(ylim=(WAVELENGTHS[0], WAVELENGTHS[-1]), ylabel="Probe wavelength (nm)")
     ax.yaxis.set_major_locator(MultipleLocator(50.0))
     ax.tick_params(labelbottom=False)
@@ -303,11 +335,11 @@ def draw_times(ax: Axes, fit: Fit) -> None:
     """
     half = 1.96 * fit.errors  # ps: half of the interval, from the normal distribution
     note: dict[str, Any] = {"xycoords": "axes fraction", "textcoords": "offset points"}
-    for row, (pair, marker) in enumerate(zip(SPECIES.values(), "osD")):
+    for row, pair in enumerate(SPECIES.values()):
         bar: dict[str, Any] = {"color": pair.edge, "markerfacecolor": "white", "capsize": 0.0}
         bar |= {"markeredgecolor": pair.edge, "markersize": 4.0, "elinewidth": 1.0}
         error, reach = 100.0 * (fit.taus[row] / TAUS[row] - 1.0), 100.0 * half[row] / TAUS[row]
-        ax.errorbar(error, row, xerr=reach, fmt=marker, **bar)
+        ax.errorbar(error, row, xerr=reach, fmt=MARKERS[pair], **bar)
         digits = max(0, 1 - math.floor(math.log10(half[row])))  # two digits of the interval
         value, interval = (f"{x:.{digits}f}" for x in (fit.taus[row], half[row]))
         text = rf"$\tau_{row + 1} = {value} \pm {interval}$ ps"
@@ -341,10 +373,18 @@ def draw_scheme(fig: Figure, left: float, top: float) -> None:
     Math text shrinks what it sets over an arrow, so the scheme is packed from texts of full
     size: each species with its arrow, and the time constant above them, flush with the arrow.
     """
-    stacks = [(rf"$\tau_{step}$", rf"{name} $\rightarrow$") for step, name in enumerate("ABC", 1)]
+    stacks = [
+        (rf"$\tau_{step}$", rf"{name} $\rightarrow$", pair.edge)
+        for step, (name, pair) in enumerate(SPECIES.items(), 1)
+    ]
     columns: list[Artist] = [
-        VPacker(children=[TextArea(over), TextArea(text)], align="right", pad=0.0, sep=0.0)
-        for over, text in [*stacks, ("", "ground state")]
+        VPacker(
+            children=[TextArea(s, textprops={"color": color}) for s in (over, text)],
+            align="right",
+            pad=0.0,
+            sep=0.0,
+        )
+        for over, text, color in [*stacks, ("", "ground state", "black")]
     ]
     row = HPacker(children=columns, align="bottom", pad=0.0, sep=3.0)
     place: dict[str, Any] = {"bbox_to_anchor": (left, top), "bbox_transform": fig.dpi_scale_trans}
@@ -366,7 +406,7 @@ def draw(data: Array, fit: Fit) -> Figure:
         *(int(column) for column in fit.spectra.argmax(axis=0)),
         int(fit.spectra.sum(axis=1).argmin()),
     ]
-    mesh = draw_map(image, data, rows, columns)
+    mesh = draw_map(image, data, fit, rows, columns)
     draw_traces(traces, data, fit, columns)
     draw_slices(slices, data, fit, rows)
     draw_spectra(spectra, fit)
@@ -381,8 +421,23 @@ def draw(data: Array, fit: Fit) -> Figure:
     color_bar.outline.set_linewidth(0.6)
     cax.tick_params(length=2.5)
     draw_scheme(fig, *SCHEME)
-    keys, names = traces.lines[1:3], ["Simulated", "Global fit"]  # the gray cut, drawn first
-    mpp.legend_inches(traces, *CUT_KEY, handles=keys, labels=names, borderpad=0.0)
+    # After the zero line, the traces alternate markers and fits, from the gray cut back to A.
+    samples = tuple(reversed(traces.lines[1::2]))
+    mpp.legend_inches(
+        traces,
+        *CUT_KEY,
+        handles=[samples, traces.lines[2]],
+        labels=["Simulated", "Global fit"],
+        borderpad=0.0,
+        handlelength=2.5,
+        handler_map={tuple: HandlerTuple(ndivide=None)},
+    )
+    fig.text(
+        *CONTOUR_KEY,
+        "Fit contours at $\\pm 2$, $\\pm 4$, $\\pm 6$ mOD\nSolid (+), dashed (-)",
+        transform=fig.dpi_scale_trans,
+        va="top",
+    )
     mpp.align_ylabels([image, traces, spectra])  # last: the y labels of the left column on a line
     return fig
 

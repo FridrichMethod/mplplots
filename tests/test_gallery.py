@@ -27,6 +27,49 @@ def test_pastel_outlines_preserve_hue_and_saturation(monkeypatch: pytest.MonkeyP
             assert (h, s) == pytest.approx((hue, saturation), abs=0.01)
 
 
+@pytest.mark.parametrize(
+    ("module", "scale", "direction"),
+    [
+        ("showcase_diffusion", "DENSITY_MAP", -1),
+        ("showcase_landscape", "ENERGY_MAP", 1),
+        ("showcase_landscape", "PROGRESS_MAP", -1),
+        ("showcase_patterns", "CONCENTRATION", -1),
+    ],
+)
+def test_showcase_scale_keeps_its_grayscale_order(
+    monkeypatch: pytest.MonkeyPatch, module: str, scale: str, direction: int
+) -> None:
+    monkeypatch.syspath_prepend(str(SCRIPTS))
+    ramp = getattr(import_module(module), scale)
+    rgb = ramp(np.arange(ramp.N))[:, :3]
+    levels = [mpp.relative_luminance(color) for color in rgb]
+    assert (direction * np.diff(levels) > 0).all()
+    # Eight-bit export can merge adjacent shades but should never reverse their order.
+    for quantize in (np.round, np.floor):
+        levels = [mpp.relative_luminance(color) for color in quantize(255 * rgb) / 255]
+        assert (direction * np.diff(levels) >= 0).all()
+
+
+@pytest.mark.parametrize(
+    ("module", "scale"),
+    [
+        ("showcase_graphene", "ENERGY_CMAP"),
+        ("showcase_graphene", "HALL_RAMP"),
+        ("showcase_spectra", "ABSORPTION"),
+    ],
+)
+def test_signed_scales_lighten_toward_zero(
+    monkeypatch: pytest.MonkeyPatch, module: str, scale: str
+) -> None:
+    monkeypatch.syspath_prepend(str(SCRIPTS))
+    ramp = getattr(import_module(module), scale)
+    levels = np.array([mpp.relative_luminance(color) for color in ramp(np.arange(ramp.N))])
+    zero = ramp.N // 2
+    assert levels[zero] == pytest.approx(1.0)
+    assert (np.diff(levels[: zero + 1]) > 0).all()
+    assert (np.diff(levels[zero:]) < 0).all()
+
+
 def test_diffusion_snapshots_keep_vector_labels(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

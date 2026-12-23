@@ -11,6 +11,8 @@ All notable changes to mplplots are recorded here. The format follows
 - Example scripts live in `examples/scripts/` and write their figures to `examples/assets/`.
 - The style and palette demos pair pastel fills with stronger outlines, label curves directly
   and use line patterns or marker shapes to distinguish groups in grayscale.
+- The graphene, reaction-diffusion, free-energy and spectroscopy examples use light color
+  scales on white with contours, symbols and line styles to distinguish features.
 - `README.md` leads with the gallery: a banner with all eleven showcase figures, which
   `examples/scripts/readme_banner.py` draws from their images, and four of the figures at page scale.
   Installation, the quick start and a table of the features follow, and the details they used to
