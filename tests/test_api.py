@@ -113,9 +113,10 @@ def test_color_and_export_examples_run_independently(
             plt.close("all")
 
 
-def test_readme_quick_start(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("filename", ["README.md", "PYPI.md"])
+def test_readme_quick_start(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, filename: str) -> None:
     monkeypatch.chdir(tmp_path)
-    readme = Path(__file__).resolve().parents[1] / "README.md"
+    readme = Path(__file__).resolve().parents[1] / filename
     for block in PYTHON_BLOCK.findall(readme.read_text(encoding="utf-8")):
         exec(compile(block, str(readme), "exec"), {})
     figures = tmp_path / "figures"

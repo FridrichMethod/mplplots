@@ -18,6 +18,25 @@ Both checks must pass before you commit. CI runs them on Python 3.12 and 3.13 fo
 requests to `main`, and runs the tests once more against the oldest supported versions (Python
 3.12 with Matplotlib 3.8.1). Agent and contributor conventions are in [`AGENTS.md`](../AGENTS.md).
 
+## Publishing a release to PyPI
+
+Follow the [release steps](../AGENTS.md#changelog-and-releases) through the GitHub release
+and its installation check. Publishing to PyPI is a separate, manual step. Configure a
+[PyPI Trusted Publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)
+for project `mplplots`, repository `FridrichMethod/mplplots`, workflow `publish.yml` and
+environment `pypi`. Restrict the GitHub environment to release tags.
+
+After checking the release tag, replace `vX.Y.Z` with that tag and run
+
+```bash
+gh workflow run publish.yml --ref vX.Y.Z
+```
+
+The workflow checks the tag and GitHub release, builds a wheel from the source distribution
+and runs the checkout's tests against the installed wheel. Only the upload job can request
+a PyPI token. After it succeeds, install `mplplots==X.Y.Z` from PyPI in a fresh environment
+and run `mplplots --version` and `mplplots styles`.
+
 ## Trying a skill change
 
 Use [the evaluation cases](../evals/evals.json) to try the installed skill in small projects.

@@ -5,13 +5,24 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "mplplots"
 version = "0.7.0"
-description = "Visual styling helpers for Matplotlib/Seaborn"
+description = "Matplotlib styles, layouts in inches, and reproducible export for publication figures"
 authors = [{ name = "Zhaoyang Li", email = "zhaoyangli@stanford.edu" }]
 license = "MIT"
 license-files = ["LICENSE"]
-readme = "README.md"
+readme = "PYPI.md"
 requires-python = ">=3.12"
 dependencies = ["matplotlib>=3.8.1"]
+classifiers = [
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Scientific/Engineering :: Visualization",
+]
+
+[project.urls]
+Documentation = "https://github.com/FridrichMethod/mplplots/blob/main/docs/README.md"
+Gallery = "https://github.com/FridrichMethod/mplplots/blob/main/docs/gallery.md"
+Source = "https://github.com/FridrichMethod/mplplots"
+Issues = "https://github.com/FridrichMethod/mplplots/issues"
+Changelog = "https://github.com/FridrichMethod/mplplots/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 dev = [

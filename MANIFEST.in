@@ -1,0 +1,2 @@
+# The test suite needs the checkout's gallery assets, docs and standalone installer.
+prune tests

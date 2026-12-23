@@ -8,6 +8,8 @@ All notable changes to mplplots are recorded here. The format follows
 
 ### Added
 
+- The PyPI project description includes a runnable example, the gallery banner and links
+  to the documentation, source and changelog.
 - The README opens with a vector logo drawn in Matplotlib. Three evenly spaced copies
   of one curve form a diagonal stack in the gallery colors. The lettering adapts to dark mode.
 - The Colors page shows six Personal fill and edge pairs on the same curves, bands,
