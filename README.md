@@ -21,12 +21,12 @@
 </p>
 
 <p align="center">
-  <a href="docs/gallery.md#showcase"><img src="examples/assets/readme_banner.png" alt="The eleven showcase figures of the gallery as white cards on a dark panel: the bands of graphene, a protein ribbon with its contact maps, reaction-diffusion patterns, a circular genome plot, a free-energy landscape, transient absorption spectra, a map of cell fates, a diffusion model, the activity of a neural population, a directed-evolution campaign and a growth-light experiment" width="100%"></a>
+  <a href="docs/gallery.md#showcase"><img src="examples/assets/readme_banner.svg" alt="Ten Personal figures in three rows on white. The first row shows graphene bands, a protein ribbon and reaction-diffusion patterns." width="100%"></a>
 </p>
 
 <p align="center">
-  Eleven figures at the size of a journal page. Each is drawn by one script with NumPy, Matplotlib
-  and mplplots, from data that the script computes or simulates.<br>
+  The banner shows ten Personal figures. The gallery also includes a GraphPadPrism example.<br>
+  Each script computes or simulates its own data using NumPy, Matplotlib and mplplots.<br>
   No LaTeX and no image editor: the file a script saves is the figure you see.<br>
   <a href="docs/gallery.md#showcase"><b>Open the gallery &rarr;</b></a>
 </p>
@@ -36,7 +36,7 @@
 Four of the eleven, shown at 100 pixels per inch, large enough to read:
 
 <p align="center">
-  <img src="examples/assets/showcase_graphene.png" alt="Graphene in the tight-binding model: shaded conduction and valence bands that touch at the Dirac points above a hexagonal Brillouin zone, energy contours with pseudospin arrows around one Dirac point, a fan of Landau levels, and a bottom row with the band structure, the density of states and a Hofstadter butterfly colored by Hall conductance" width="700">
+  <img src="examples/assets/showcase_graphene.svg" alt="Graphene in the tight-binding model: shaded conduction and valence bands that touch at the Dirac points above a hexagonal Brillouin zone, energy contours with pseudospin arrows around one Dirac point, a fan of Landau levels, and a bottom row with the band structure, the density of states and a Hofstadter butterfly colored by Hall conductance" width="700">
 </p>
 <p align="center">
   <b>Graphene from the tight-binding model.</b><br>
@@ -44,7 +44,7 @@ Four of the eleven, shown at 100 pixels per inch, large enough to read:
 </p>
 
 <p align="center">
-  <img src="examples/assets/showcase_genome.png" alt="Circular genome plot with rings for association, chromosome bands, open chromatin and gene density around chords from two hub loci, a zoomed association panel above a gene track, and three panels with p value quantiles, the effects of nine loci in two cohorts, and observed against predicted trait" width="700">
+  <img src="examples/assets/showcase_genome.svg" alt="Circular genome plot with rings for association, chromosome bands, open chromatin and gene density around chords from two hub loci, a zoomed association panel above a gene track, and three panels with p value quantiles, the effects of nine loci in two cohorts, and observed against predicted trait" width="700">
 </p>
 <p align="center">
   <b>A simulated genome scan.</b><br>
@@ -52,7 +52,7 @@ Four of the eleven, shown at 100 pixels per inch, large enough to read:
 </p>
 
 <p align="center">
-  <img src="examples/assets/showcase_contacts.png" alt="A ribbon drawing of a synthetic two-domain protein colored by mean C-alpha lDDT in front of gray traces of 16 simulated predictions, above a scatter of the long-range contacts each prediction keeps against the RMSD of Domain 2, beside contact arcs, a split contact map, an aligned-error map and an lDDT track on one residue axis" width="700">
+  <img src="examples/assets/showcase_contacts.svg" alt="A ribbon drawing of a synthetic two-domain protein colored by mean C-alpha lDDT in front of gray traces of 16 simulated predictions, above a scatter of the long-range contacts each prediction keeps against the RMSD of Domain 2, beside contact arcs, a split contact map, an aligned-error map and an lDDT track on one residue axis" width="700">
 </p>
 <p align="center">
   <b>Simulated structure predictions of a synthetic two-domain protein.</b><br>
@@ -60,7 +60,7 @@ Four of the eleven, shown at 100 pixels per inch, large enough to read:
 </p>
 
 <p align="center">
-  <img src="examples/assets/showcase_seedlings.png" alt="Simulated seedlings grown in low, medium and high light, in the GraphPadPrism style: light-response curves of net CO2 assimilation that level off higher with more growth light, with a shaded inset of the lowest flux densities, beside leaf area over 40 days, above leaf mass per area of every plant under significance brackets, columns of the leaf, stem and root fractions with the plants on them, and gross assimilation capacity rising with leaf nitrogen along a regression line" width="700">
+  <img src="examples/assets/showcase_seedlings.svg" alt="Simulated seedlings grown in low, medium and high light, in the GraphPadPrism style: light-response curves of net CO2 assimilation that level off higher with more growth light, with a shaded inset of the lowest flux densities, beside leaf area over 40 days, above leaf mass per area of every plant under significance brackets, columns of the leaf, stem and root fractions with the plants on them, and gross assimilation capacity rising with leaf nitrogen along a regression line" width="700">
 </p>
 <p align="center">
   <b>A simulated growth-light experiment in the <code>GraphPadPrism</code> style.</b><br>
@@ -131,8 +131,8 @@ Matplotlib's defaults suit a screen, not a journal page:
     <th><code>Personal</code> style + <code>auto_ticks</code></th>
   </tr>
   <tr>
-    <td><img src="examples/assets/default_style.png" alt="Sine and cosine plotted with Matplotlib's default style" width="640"></td>
-    <td><img src="examples/assets/personal_style.png" alt="The same plot in the Personal style with auto_ticks: Arial 8 pt text, no top or right spines, one minor tick between major ticks" width="300"></td>
+    <td><img src="examples/assets/default_style.svg" alt="Sine and cosine plotted with Matplotlib's default style" width="640"></td>
+    <td><img src="examples/assets/personal_style.svg" alt="The same plot in the Personal style with auto_ticks: Arial 8 pt text, no top or right spines, one minor tick between major ticks" width="300"></td>
   </tr>
 </table>
 

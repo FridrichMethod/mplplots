@@ -23,7 +23,7 @@ list, `list(BLUES[2:5])`, for `palette` with a numeric `hue` and for the `cmap` 
 <details>
 <summary>Show all 25 palettes</summary>
 
-<img src="../examples/assets/all_palettes.png" alt="Swatches of all 25 hand-picked palettes" width="425">
+<img src="../examples/assets/all_palettes.svg" alt="Swatches of all 25 hand-picked palettes" width="425">
 
 </details>
 
@@ -31,7 +31,7 @@ The colormap families `BLUES`, `GREENS`, `REDS`, `PURPLES`, `ORANGES`, and `GREY
 shades running from light to dark. Their colors are sampled from the matching Matplotlib colormap
 between 0.3 and 0.8 (0.25 and 0.75 for `GREYS`), which skips near-white and near-black.
 
-<img src="../examples/assets/color_families.png" alt="Swatches of the colormap-derived color families" width="400">
+<img src="../examples/assets/color_families.svg" alt="Swatches of the colormap-derived color families" width="400">
 
 ### Using a palette
 
@@ -104,7 +104,7 @@ get_colors("Set2", 8, start=0, end=1)  # all 8 colors of a qualitative colormap
 `n` must be at least 1, and `start` and `end` must be between 0 and 1. Otherwise, and for an
 unknown colormap name, `get_colors` raises `ValueError`.
 
-<img src="../examples/assets/get_colors_demo.png" alt="Bar charts colored with get_colors from coolwarm, viridis, and YlGnBu" width="600">
+<img src="../examples/assets/get_colors_demo.svg" alt="Bar charts colored with get_colors from coolwarm, viridis, and YlGnBu" width="600">
 
 ## Color pairs
 

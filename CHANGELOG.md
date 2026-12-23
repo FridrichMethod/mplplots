@@ -15,8 +15,9 @@ All notable changes to mplplots are recorded here. The format follows
   scales on white with contours, symbols and line styles to distinguish features.
 - The contact map, genome scan, neural traces, cell fates, directed evolution and seedling
   examples use consistent colors across related panels and white backgrounds.
-- `README.md` leads with the gallery: a banner with all eleven showcase figures, which
-  `examples/scripts/readme_banner.py` draws from their images, and four of the figures at page scale.
+- The README and documentation display SVGs. The banner combines ten Personal showcase SVGs
+  in three rows on white and also comes as a PDF and 160 dpi PNG.
+- The README leads with a gallery and four figures at page scale.
   Installation, the quick start and a table of the features follow, and the details they used to
   carry are in `docs/`: how to install the agent skill in `docs/coding-agents.md`, and where the
   names are imported from in `docs/README.md`.

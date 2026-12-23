@@ -143,7 +143,7 @@ Do not commit or push if either fails. Fix issues first.
 ## Rendering Figures
 
 - The three demo scripts, the showcase scripts and `readme_banner.py` in `examples/scripts/`
-  write the images for `README.md` and `docs/` to `examples/assets/`.
+  write the images for `README.md` and `docs/` to `examples/assets/`. Embed the SVGs in both.
   - `styles_demo.py` writes `default_style`, which shows Matplotlib's defaults, and the five
     `graphpadprism_*` figures in the GraphPadPrism style.
   - `personal_demo.py` writes the five `personal_*` figures in the Personal style.
@@ -157,10 +157,14 @@ Do not commit or push if either fails. Fix issues first.
     and Matplotlib and runs in about a minute; the module docstring says how the data are made.
     Labels name no real gene, protein, drug, cohort or data set. A seed or an example that was
     chosen is said to be chosen, in the script and in the caption.
-  - `readme_banner.py` writes `readme_banner.png`, the banner at the top of `README.md`: the PNG of
-    every showcase figure, scaled down, as a white card on a dark panel with transparent corners.
-    It draws no data and reads the files that the showcase scripts wrote, so it runs after them. It
-    is a PNG alone, at 160 dpi and under 2 MB. A new showcase figure gets a card in its `ROWS`.
+  - Run `readme_banner.py` after the showcase scripts. It assembles the Personal SVGs on
+    white in rows of three or four. Keep paths as vectors and resize only the embedded
+    images inside the banner. The script uses `rsvg-convert` for the companion PDF and
+    160 dpi PNG (under 2 MB). Add each new Personal showcase to `ROWS`.
+- Use white backgrounds and flat, light pastel fills for the gallery. Start with the color
+  pairs in `examples/scripts/_common.py`. Keep large areas soft and reserve stronger hues for lines,
+  small marks and selected highlights. Use shape, line style or position to distinguish series
+  in grayscale.
 - Lay figures out in round inches: the figure size, each axes' position and size (the axis
   lengths), and the anchors of legends and figure titles lie on a 0.05 in grid, mostly on
   multiples of 0.1, 0.25, 0.5 or 1 in. Place them with `grid_inches`, `add_axes_inches`,
@@ -176,10 +180,10 @@ Do not commit or push if either fails. Fix issues first.
   `assert_figure(fig, style="GraphPadPrism", warnings_as_errors=True)`. A showcase script checks its
   figure the same way, in its style, and passes `ignore=` only for an exception that the style
   guide names, with the reason in a comment.
-- Save every figure but the banner with `save()` from `examples/scripts/_common.py`, which calls
-  `mplplots.save_figure`: PNG at 600 dpi, SVG and PDF, side by side in `examples/assets/`, uncropped and
-  without timestamps, so rerunning an unchanged script in the same environment reproduces the
-  files byte for byte.
+- Save every figure but the banner with `save()` from `examples/scripts/_common.py`. It calls
+  `mplplots.save_figure` to write a 600 dpi PNG, PDF and SVG side by side in `examples/assets/`,
+  uncropped and without timestamps. Rerunning an unchanged script in the same environment
+  reproduces the files byte for byte.
 - Render with Matplotlib 3.11.2: another version writes its version string into every file. PNG and
   PDF bytes also depend on the installed Arial files and library versions, so on another machine
   compare the SVGs to see which figures changed. Rendering needs Arial Regular and Italic installed,
@@ -193,7 +197,7 @@ Do not commit or push if either fails. Fix issues first.
   showcase figure at 700). The banner alone is shown at the full width of the page; it links to the
   gallery. A showcase figure is listed in `docs/gallery.md` with its alt text, a caption that says
   whether its data are computed or simulated, and a link to its script. `README.md` names the number
-  of showcase figures in the alt text of the banner and in the lines around it. An image shown in
+  of Personal figures in the alt text of the banner and in the lines around it. An image shown in
   both `README.md` and a docs page has the same alt text and width in both, so change them together.
 
 ## Agent Skill, Rules and Style Guide

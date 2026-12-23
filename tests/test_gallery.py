@@ -1,3 +1,5 @@
+import itertools
+import re
 import xml.etree.ElementTree as ET
 from colorsys import rgb_to_hls
 from importlib import import_module
@@ -7,11 +9,14 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 from matplotlib.colors import to_rgb
+from matplotlib.transforms import Bbox
 
 import mplplots as mpp
 from mplplots import palettes
 
-SCRIPTS = Path(__file__).resolve().parents[1] / "examples" / "scripts"
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS = ROOT / "examples/scripts"
+ASSETS = ROOT / "examples/assets"
 
 
 def test_pastel_outlines_preserve_hue_and_saturation(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -99,3 +104,70 @@ def test_diffusion_snapshots_keep_vector_labels(
     assert "SDE" in labels
     assert all(f"{t:.1f}" in labels for t in diffusion.FILM_TIMES)
     assert "Diffusiontimet" in labels
+
+
+def test_banner_fits_each_personal_showcase_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.syspath_prepend(str(SCRIPTS))
+    banner = import_module("readme_banner")
+    root = banner.draw_banner()
+    tiles = root.findall("{*}svg")
+    expected = [
+        path.stem.removeprefix("showcase_")
+        for path in SCRIPTS.glob("showcase_*.py")
+        if path.stem != "showcase_seedlings"
+    ]
+    assert sorted(tile.attrib["id"] for tile in tiles) == sorted(expected)
+    _, _, width, height = map(float, root.attrib["viewBox"].split())
+    boxes = []
+    for tile in tiles:
+        assert tile.find(".//{*}path") is not None
+        box = Bbox.from_bounds(*(float(tile.attrib[k]) for k in ("x", "y", "width", "height")))
+        assert 0 < box.x0 < box.x1 < width
+        assert 0 < box.y0 < box.y1 < height
+        assert box.width / width * 850 >= 180  # at the README's typical display width
+        boxes.append(box)
+    for first, second in itertools.combinations(boxes, 2):
+        assert not first.overlaps(second)
+
+
+def test_banner_svg_is_self_contained() -> None:
+    root = ET.parse(ASSETS / "readme_banner.svg").getroot()
+    ids = [node.attrib["id"] for node in root.iter() if "id" in node.attrib]
+    assert len(ids) == len(set(ids))
+    tiles = root.findall("{*}svg")
+    assert {tile.attrib["id"] for tile in tiles} == {
+        path.stem.removeprefix("showcase_")
+        for path in ASSETS.glob("showcase_*.svg")
+        if path.stem != "showcase_seedlings"
+    }
+    for tile in tiles:
+        source = ET.parse(ASSETS / f"showcase_{tile.attrib['id']}.svg")
+        assert len(tile.findall(".//{*}path")) == len(source.findall(".//{*}path")) > 0
+        # Referencing another tile's clip or glyph can silently change a figure.
+        local = {node.get("id") for node in tile.iter()}
+        for node in tile.iter():
+            href = node.get("{http://www.w3.org/1999/xlink}href")
+            if href is not None:
+                assert href.startswith("data:image/png;base64,") or (
+                    href.startswith("#") and href[1:] in local
+                )
+            if clip := node.get("clip-path"):
+                assert clip.removeprefix("url(#").removesuffix(")") in local
+
+
+def test_documentation_embeds_svg_and_links_to_local_files() -> None:
+    images: dict[str, set[Path]] = {}
+    for page in ("README.md", "docs/gallery.md", "docs/colors.md"):
+        source = ROOT / page
+        text = source.read_text(encoding="utf-8")
+        links = re.findall(r'(?:src="|href="|\]\()((?:\.\./)?examples/[^")]+)', text)
+        for link in links:
+            assert (source.parent / link).exists(), link
+        embedded = re.findall(r'<img src="((?:\.\./)?examples/[^"]+)"', text)
+        images[page] = {(source.parent / path).resolve() for path in embedded}
+        assert all(path.parent == ASSETS and path.suffix == ".svg" for path in images[page])
+
+    assert set.union(*images.values()) == set(ASSETS.glob("*.svg"))
+    for svg in ASSETS.glob("*.svg"):
+        for fmt in mpp.FORMATS:
+            assert svg.with_suffix("." + fmt).is_file()
