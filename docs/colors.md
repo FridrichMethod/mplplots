@@ -102,9 +102,11 @@ between 0.3 and 0.8 (0.25 and 0.75 for `GREYS`), which skips near-white and near
 
 A swatch can work well as a fill and be hard to see as a thin line. For example,
 `OCEAN[0]` has a contrast ratio of about 1.39 on white at `LINE_ALPHA`. Keep the swatch
-and derive an edge that clears the 3:1 screen.
+and derive an edge with a contrast ratio of at least 3.
 
 ```python
+from matplotlib.ticker import NullLocator
+
 import mplplots as mpp
 from mplplots.palettes import OCEAN
 
@@ -117,7 +119,8 @@ fig, (ax,) = mpp.grid_inches(width=2.5, height=1.5)
 ax.bar([1, 2, 3], [3, 5, 4], color=pair.fill, edgecolor=pair.edge, linewidth=0.8)
 mpp.auto_ticks(ax, bottom=0, top=6)
 ax.set_xticks([1, 2, 3], ["Early", "Middle", "Late"])
-ax.set_ylabel("Signal (a.u.)")
+ax.xaxis.set_minor_locator(NullLocator())  # no intermediate categories
+ax.set(xlim=(0.4, 3.6), ylabel="Signal (a.u.)")
 mpp.assert_figure(fig)
 ```
 
@@ -127,7 +130,9 @@ The [palette examples](gallery.md#palettes) derive each outline separately with
 ### Making a palette the default color cycle
 
 `set_palette` sets Matplotlib's color cycle (`rcParams["axes.prop_cycle"]`), so a palette applies
-without passing `color=` on every call. `PALETTES` maps every palette name to its colors.
+without passing `color=` on every call. The cycle assigns colors by plotting order. Use
+[named pairs](#color-pairs) to keep a condition's color fixed when that order changes.
+`PALETTES` maps every palette name to its colors.
 
 ```python
 import mplplots as mpp
