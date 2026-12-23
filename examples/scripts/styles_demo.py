@@ -9,14 +9,14 @@ before it is saved.
 
 import matplotlib.pyplot as plt
 import numpy as np
-from _common import PRISM, require_arial, save
+from _common import BLUE, CORAL, PRISM, pastel_edge, require_arial, save
 from matplotlib import ticker
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
 import mplplots.palettes as palettes
 from mplplots import assert_figure
-from mplplots.palettes import BLUES, REDS
+from mplplots.palettes import BLUES
 from mplplots.utils import add_axes_inches, auto_ticks, legend_inches
 
 require_arial(bold=True)
@@ -27,9 +27,9 @@ x = np.linspace(0, 10, 50)
 # 1. Default matplotlib vs GraphPadPrism
 # ---------------------------------------------------------------------------
 fig, ax = plt.subplots()
-ax.plot(x, np.sin(x), color=BLUES[4], linewidth=2, label=r"$\sin(x)$")
-ax.plot(x, np.cos(x), color=REDS[4], linewidth=2, label=r"$\cos(x)$")
-ax.set_title("Default matplotlib")
+ax.plot(x, np.sin(x), color=BLUE.edge, linewidth=2, label=r"$\sin(x)$")
+ax.plot(x, np.cos(x), color=CORAL.edge, linewidth=2, linestyle="--", label=r"$\cos(x)$")
+ax.set_title("Matplotlib defaults")
 ax.set_xlabel("$x$")
 ax.set_ylabel("$y$")
 ax.legend()
@@ -64,8 +64,8 @@ def legend_beside(ax: Axes, width: float, height: float) -> None:
 
 
 fig, ax = prism_figure(3, 2, right=0.2)
-ax.plot(x, np.sin(x), color=BLUES[4], label=r"$\sin(x)$")
-ax.plot(x, np.cos(x), color=REDS[4], label=r"$\cos(x)$")
+ax.plot(x, np.sin(x), color=BLUE.edge, label=r"$\sin(x)$")
+ax.plot(x, np.cos(x), color=CORAL.edge, linestyle="--", label=r"$\cos(x)$")
 auto_ticks(ax, left=0, right=10)
 ax.set_title("GraphPadPrism + auto_ticks")
 ax.set_xlabel("$x$")
@@ -84,7 +84,7 @@ ax.bar(categories, values, color=BLUES[:5], edgecolor="black")
 auto_ticks(ax, bottom=0, top=80)
 ax.set_xlabel("Category")
 ax.set_ylabel("Value")
-ax.set_title("Bar chart")
+ax.set_title("Five shades of blue")
 assert_figure(fig, style="GraphPadPrism", warnings_as_errors=True)
 save(fig, "graphpadprism_bar")
 
@@ -92,36 +92,45 @@ save(fig, "graphpadprism_bar")
 # 3. Multi-line with GraphPadPrism + OCEAN palette
 # ---------------------------------------------------------------------------
 fig, ax = prism_figure(3, 2, right=1.7)
-ocean = palettes.OCEAN
-for i in range(6):
-    ax.plot(x, np.sin(x + i * 0.4) * (1 - i * 0.1), color=ocean[i], label=f"Wave {i}")
+# The pale palette fills the symbols. Its darker shades keep the thin lines visible on white.
+symbols = ("o", "s", "^", "D", "v", "P")
+for i, (fill, marker) in enumerate(zip(palettes.OCEAN[:6], symbols, strict=True)):
+    ax.plot(
+        x,
+        np.sin(x + i * 0.4) * (1 - i * 0.1),
+        color=pastel_edge(fill),
+        marker=marker,
+        markerfacecolor=fill,
+        markevery=[8, 24, 39],  # near the extrema of the first wave, clear of the crossings
+        label=f"Wave {i}",
+    )
 auto_ticks(ax, left=0, right=10)
 ax.set_xlabel("Time")
 ax.set_ylabel("Amplitude")
-ax.set_title("OCEAN palette + GraphPadPrism")
+ax.set_title("Phase shifts")
 legend_beside(ax, 3, 2)
 assert_figure(fig, style="GraphPadPrism", warnings_as_errors=True)
 save(fig, "graphpadprism_ocean")
 
 # ---------------------------------------------------------------------------
-# 4. Grouped bar chart with GraphPadPrism + AUTUMN palette
+# 4. Grouped bar chart with GraphPadPrism + CUSTOM palette
 # ---------------------------------------------------------------------------
 fig, ax = prism_figure(3, 2, right=1.7)
-autumn = palettes.AUTUMN
+shades = [palettes.CUSTOM[i] for i in (0, 5, 3)]  # light to dark in grayscale too
 groups = ["Q1", "Q2", "Q3", "Q4"]
 x_pos = np.arange(len(groups))
 width = 0.25
-for i, label in enumerate(["Revenue", "Costs", "Profit"]):
+for i, (label, shade) in enumerate(zip(("Site A", "Site B", "Site C"), shades, strict=True)):
     rng = np.random.default_rng(i + 10)
     vals = rng.integers(20, 80, len(groups))
-    ax.bar(x_pos + i * width, vals, width, color=autumn[i * 3], edgecolor="black", label=label)
+    ax.bar(x_pos + i * width, vals, width, color=shade, edgecolor="black", label=label)
 auto_ticks(ax, bottom=0, top=100)
 # Set the group labels after auto_ticks, which replaces the major tick locators.
 ax.set_xticks(x_pos + width, groups)
 ax.xaxis.set_minor_locator(ticker.NullLocator())
 ax.set_xlim(x_pos[0] + width - 0.5, x_pos[-1] + width + 0.5)
 ax.set_ylabel("Value")
-ax.set_title("AUTUMN palette \u2014 grouped bar chart")
+ax.set_title("Quarterly totals")
 legend_beside(ax, 3, 2)
 assert_figure(fig, style="GraphPadPrism", warnings_as_errors=True)
 save(fig, "graphpadprism_grouped_bar")
@@ -130,9 +139,8 @@ save(fig, "graphpadprism_grouped_bar")
 # 5. Scatter with error bars + GraphPadPrism + CORAL palette
 # ---------------------------------------------------------------------------
 fig, ax = prism_figure(3, 2, right=1.7)
-coral = palettes.CORAL
 rng = np.random.default_rng(7)
-for i in range(5):
+for i, (fill, marker) in enumerate(zip(palettes.CORAL[:5], symbols[:5], strict=True)):
     xc = rng.normal(2 + i * 1.5, 0.4, 12)
     yc = rng.normal(10 + i * 5, 2, 12)
     ax.errorbar(
@@ -140,14 +148,15 @@ for i in range(5):
         yc.mean(),
         xerr=xc.std(),
         yerr=yc.std(),
-        fmt="o",
-        color=coral[i * 2],
+        fmt=marker,
+        color=pastel_edge(fill),
+        markerfacecolor=fill,
         label=f"Group {i + 1}",
     )
 auto_ticks(ax)
 ax.set_xlabel("$X$ measure")
 ax.set_ylabel("$Y$ measure")
-ax.set_title("CORAL palette \u2014 error bars")
+ax.set_title("Group means and standard deviations")
 legend_beside(ax, 3, 2)
 assert_figure(fig, style="GraphPadPrism", warnings_as_errors=True)
 save(fig, "graphpadprism_errorbar")

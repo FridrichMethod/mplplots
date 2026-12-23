@@ -4,8 +4,9 @@ from collections.abc import Mapping, Sequence
 
 import matplotlib.pyplot as plt
 import numpy as np
-from _common import PERSONAL, require_arial, save
+from _common import PERSONAL, pastel_edge, require_arial, save
 from matplotlib.figure import Figure
+from matplotlib.ticker import NullLocator
 
 import mplplots.palettes as palettes
 from mplplots.palettes import (
@@ -58,17 +59,24 @@ def swatches(
 
 
 # ---------------------------------------------------------------------------
-# 1. Multi-line plot using CUSTOM palette
+# 1. Offset waves using the CUSTOM palette
 # ---------------------------------------------------------------------------
-x = np.linspace(0, 6, 100)
-fig = plt.figure(figsize=(4.5, 2.75))
-ax = add_axes_inches(fig, 0.5, 0.4, 3, 2)
-# Curves that share a panel set their width (rule L4 of the style guide).
-for i, color in enumerate(CUSTOM):
-    ax.plot(x, np.sin(x + i * 0.3), color=color, linewidth=1.2, label=f"Line {i}")
-auto_ticks(ax, left=0, right=6)
-ax.set_title("CUSTOM palette \u2014 multi-line plot")
-legend_inches(ax, 3.6, 2.4)
+x = np.linspace(0, 10, 300)
+fig = plt.figure(figsize=(4.5, 3))
+ax = add_axes_inches(fig, 0.55, 0.4, 3.8, 2.25)
+# Taper each wave to its labeled baseline at both ends. Draw from the back to the front.
+envelope = np.sin(np.pi * x / 10) ** 2
+for i, fill in enumerate(CUSTOM):
+    baseline = len(CUSTOM) - 1 - i
+    wave = baseline + 2.9 * envelope * (0.55 + 0.45 * np.cos(1.6 * x - 0.55 * i))
+    ax.fill_between(x, baseline, wave, color=fill, linewidth=0, zorder=i + 1)
+    ax.plot(x, wave, color=pastel_edge(fill), linewidth=0.8, zorder=i + 1)
+auto_ticks(ax, left=0, right=10, bottom=0, top=13.5)
+ax.set_yticks(range(len(CUSTOM)), [str(i) for i in reversed(range(len(CUSTOM)))])
+ax.yaxis.set_minor_locator(NullLocator())
+ax.tick_params(axis="y", length=0)
+ax.spines.left.set_visible(False)
+ax.set(xlabel="Position", ylabel="Color index", title="CUSTOM")
 save(fig, "custom_multiline")
 
 # ---------------------------------------------------------------------------
@@ -147,15 +155,17 @@ save(fig, "all_palettes")
 # 5. Scatter plot: comparing three palette styles
 # ---------------------------------------------------------------------------
 rng = np.random.default_rng(42)
+# Hold the points and their order fixed so that only the colors change.
+points = [(rng.normal(j, 0.3, 20), rng.normal(j * 0.5, 0.4, 20)) for j in range(11)]
 fig = plt.figure(figsize=(5.5, 1.7))
 for i, name in enumerate(["OCEAN", "ROSE", "FOREST"]):
     ax = add_axes_inches(fig, 0.25 + i * 1.75, 0.1, 1.5, 1.25)
     pal = getattr(palettes, name)
-    for j, c in enumerate(pal):
-        xs = rng.normal(j, 0.3, 20)
-        ys = rng.normal(j * 0.5, 0.4, 20)
-        ax.scatter(xs, ys, color=c, s=10, alpha=0.8, edgecolors="none")
-    ax.set_title(f"{name} \u2014 scatter")
+    for (xs, ys), fill in zip(points, pal, strict=True):
+        ax.scatter(
+            xs, ys, color=fill, s=13, alpha=0.7, edgecolors=pastel_edge(fill), linewidths=0.4
+        )
+    ax.set_title(name)
     ax.set_xticks([])
     ax.set_yticks([])
 save(fig, "scatter_comparison")
@@ -164,28 +174,33 @@ save(fig, "scatter_comparison")
 # 6. Area chart with SPRING palette
 # ---------------------------------------------------------------------------
 x = np.linspace(0, 5, 100)
-fig = plt.figure(figsize=(4.5, 2.5))
-ax = add_axes_inches(fig, 0.5, 0.4, 3, 1.75)
-spring = palettes.SPRING
-base = np.zeros_like(x)
-for i in range(6):
-    y = np.abs(np.sin(x + i * 0.5)) * (1 + 0.3 * i)
-    ax.fill_between(x, base, base + y, color=spring[i], alpha=0.85, label=f"Layer {i}")
-    base += y
+fig = plt.figure(figsize=(4.5, 2.75))
+ax = add_axes_inches(fig, 0.55, 0.4, 3, 2)
+layers = [np.abs(np.sin(x + i * 0.5)) * (1 + 0.3 * i) for i in range(6)]
+bands = ax.stackplot(x, *layers, colors=palettes.SPRING[:6], edgecolor="white", linewidth=0.7)
 auto_ticks(ax, left=0, right=5, bottom=0, top=10)
-ax.set_title("SPRING palette \u2014 stacked area chart")
-legend_inches(ax, 3.6, 2.15)
+ax.set(xlabel="Time (s)", ylabel="Amplitude (a.u.)", title="SPRING")
+# Read the key and the stack in the same order, from top to bottom.
+labels = [f"Layer {i}" for i in reversed(range(len(layers)))]
+legend_inches(ax, 3.65, 2.4, handles=bands[::-1], labels=labels)
 save(fig, "spring_area")
 
 # ---------------------------------------------------------------------------
 # 7. Pie chart with CANDY palette
 # ---------------------------------------------------------------------------
 fig = plt.figure(figsize=(2.5, 2.5))
-ax = add_axes_inches(fig, 0.25, 0.1, 2, 2)
-candy = palettes.CANDY
+ax = add_axes_inches(fig, 0.1, 0.1, 2.3, 2.3)
 sizes = [22, 18, 15, 13, 10, 8, 7, 4, 2, 1]
-ax.pie(sizes, colors=candy[:10], startangle=90, wedgeprops={"edgecolor": "white", "linewidth": 1.5})
-ax.set_title("CANDY palette \u2014 pie chart")
+ax.pie(
+    sizes,
+    colors=palettes.CANDY[:10],
+    startangle=5.4,  # center the two smallest wedges (3% together) on the right
+    labels=[f"{size}%" for size in sizes],
+    labeldistance=1.18,
+    textprops={"ha": "center"},
+    wedgeprops={"width": 0.45, "edgecolor": "white", "linewidth": 1},
+)
+ax.text(0, 0, "CANDY", ha="center", va="center")
 save(fig, "candy_pie")
 
 # ---------------------------------------------------------------------------
@@ -196,10 +211,12 @@ ax = add_axes_inches(fig, 0.6, 0.4, 2.6, 2.25)
 dusk = palettes.DUSK
 categories = [f"Item {chr(65 + i)}" for i in range(11)]
 values = [45, 38, 35, 30, 28, 24, 20, 18, 14, 10, 6]
-ax.barh(categories, values, color=dusk)
-ax.set_title("DUSK palette \u2014 horizontal bar chart")
+bars = ax.barh(categories, values, color=dusk, edgecolor="white", linewidth=0.6)
+ax.bar_label(bars, padding=3)
+ax.set_title("DUSK")
 ax.invert_yaxis()
 auto_ticks(ax, left=0)
+ax.yaxis.set_minor_locator(NullLocator())
 save(fig, "dusk_hbar")
 
 print("All palette examples saved to examples/assets/")

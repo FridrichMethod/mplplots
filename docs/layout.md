@@ -14,15 +14,14 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 import mplplots as mpp
-from mplplots.palettes import BLUES, REDS
 
 mpp.use()
 
 x = np.linspace(0, 10, 50)
 fig = plt.figure(figsize=(3, 2.25))  # the saved file is 3 by 2.25 in
 ax = mpp.add_axes_inches(fig, left=0.5, bottom=0.4, width=2.25, height=1.5)  # 2.25 by 1.5 in axes
-ax.plot(x, np.sin(x), color=BLUES[4], linewidth=1.2, label=r"$\sin(x)$")
-ax.plot(x, np.cos(x), color=REDS[4], linewidth=1.2, label=r"$\cos(x)$")
+ax.plot(x, np.sin(x), color="#3b7eb8", linewidth=1.2, label=r"$\sin(x)$")
+ax.plot(x, np.cos(x), color="#c8605b", linewidth=1.2, linestyle="--", label=r"$\cos(x)$")
 mpp.auto_ticks(ax, left=0, right=10)
 ax.set_xlabel("$x$")
 ax.set_ylabel("$y$")

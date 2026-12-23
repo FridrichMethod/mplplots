@@ -1121,7 +1121,7 @@ L 202.2 110.25
 L 208.2 112.5 
 L 214.2 113.625 
 L 220.2 115.2 
-" clip-path="url(#p55f5dabe53)" style="fill: none; stroke: #4f9d58; stroke-linecap: square"/>
+" clip-path="url(#p55f5dabe53)" style="fill: none; stroke-dasharray: 4,2; stroke-dashoffset: 0; stroke: #4f9d58"/>
    </g>
    <g id="patch_3">
     <path d="M 43.2 115.2 
@@ -1295,7 +1295,7 @@ L 179.8925 25.732031
 L 179.8925 20.132031 
 L 170.2925 20.132031 
 z
-" style="fill: #c7e9c0; fill-opacity: 0.5; stroke: #4f9d58; stroke-linejoin: miter"/>
+" style="fill: #c7e9c0; fill-opacity: 0.5; stroke-dasharray: 4,2; stroke-dashoffset: 0; stroke: #4f9d58; stroke-linejoin: miter"/>
     </g>
     <g id="text_18">
      <!-- Treated -->

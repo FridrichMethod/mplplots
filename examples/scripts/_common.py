@@ -1,4 +1,4 @@
-"""Shared setup for the example scripts: the style names, the Arial check and saving.
+"""Shared style names, showcase colors, Arial check and export for the example scripts.
 
 Every figure is laid out in round inches with ``mplplots.grid_inches`` or
 ``mplplots.add_axes_inches``, ``legend_inches`` and ``suptitle_inches``: the figure size, the
@@ -24,8 +24,25 @@ if TYPE_CHECKING:
 PERSONAL = "mplplots.styles.Personal"
 PRISM = "mplplots.styles.GraphPadPrism"
 OUT = Path(__file__).resolve().parents[1] / "assets"
-FORMATS = ("png", "svg", "pdf")
 DPI = 600
+
+# Light, clear fills for areas and a stronger version of each hue for fine lines on white.
+# Each example assigns these pairs to its own roles. Magnitudes have their own color scales.
+BLUE = mplplots.ColorPair(fill="#bce4f9", edge="#3b7eb8")
+TEAL = mplplots.ColorPair(fill="#b4e6de", edge="#238f85")
+APRICOT = mplplots.ColorPair(fill="#f9d6af", edge="#c4782e")
+CORAL = mplplots.ColorPair(fill="#f7c6bd", edge="#c8605b")
+ROSE = mplplots.ColorPair(fill="#f6cee4", edge="#bc5279")
+PURPLE = mplplots.ColorPair(fill="#d4cef0", edge="#6c5aa6")
+
+
+def pastel_edge(fill: str) -> str:
+    """Keep a swatch's hue and saturation while finding a legible outline on white."""
+    for step in range(1, 21):
+        edge = mplplots.darken(fill, step / 20)
+        if mplplots.contrast_ratio(edge, alpha=mplplots.LINE_ALPHA) >= 3:
+            return edge
+    raise ValueError(f"No contrasting outline for {fill}")
 
 
 def require_arial(*, bold: bool = False) -> None:
@@ -56,4 +73,4 @@ def save(fig: Figure, name: str) -> None:
         fig: The figure to save; it is closed afterward.
         name: The file name without extension.
     """
-    mplplots.save_figure(fig, OUT / name, formats=FORMATS, dpi=DPI)
+    mplplots.save_figure(fig, OUT / name, dpi=DPI)

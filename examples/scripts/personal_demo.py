@@ -11,13 +11,12 @@ from typing import Any
 
 import matplotlib.pyplot as plt
 import numpy as np
-from _common import PERSONAL, require_arial, save
+from _common import BLUE, CORAL, PERSONAL, require_arial, save
 from matplotlib.patches import Patch
 from matplotlib.ticker import NullLocator
 from numpy.typing import NDArray
 
 import mplplots as mpp
-from mplplots.palettes import BLUES, REDS
 
 require_arial()
 plt.style.use(PERSONAL)
@@ -109,8 +108,8 @@ def holm(p_values: list[float]) -> list[float]:
 x = np.linspace(0, 10, 50)
 fig = plt.figure(figsize=(3, 2.25))
 ax = mpp.add_axes_inches(fig, 0.5, 0.4, 2.25, 1.5)
-ax.plot(x, np.sin(x), color=BLUES[4], linewidth=CURVE_WIDTH, label=r"$\sin(x)$")
-ax.plot(x, np.cos(x), color=REDS[4], linewidth=CURVE_WIDTH, label=r"$\cos(x)$")
+ax.plot(x, np.sin(x), color=BLUE.edge, linewidth=CURVE_WIDTH, label=r"$\sin(x)$")
+ax.plot(x, np.cos(x), color=CORAL.edge, linewidth=CURVE_WIDTH, linestyle="--", label=r"$\cos(x)$")
 mpp.auto_ticks(ax, left=0, right=10)
 ax.set_title("Personal + auto_ticks")
 ax.set_xlabel("$x$")
@@ -187,11 +186,16 @@ mpp.plot_mean_sem(
 )  # the reference on top (L6)
 mpp.auto_ticks(ax, left=0.0, right=10.0, bottom=0.8, top=2.2)
 ax.set(xlabel="Time (s)", ylabel="Signal (a.u.)")
-handles, labels = ax.get_legend_handles_labels()
-order = [labels.index(name) for name in ("Reference", *list(profiles)[1:], "Threshold")]
-mpp.legend_inches(
-    ax, 3.2, 1.9, handles=[handles[i] for i in order], labels=[labels[i] for i in order]
-)
+# Label each curve at its endpoint so that the two solid lines read clearly in grayscale.
+for line in ax.lines:
+    ax.text(
+        1.04,
+        np.asarray(line.get_ydata())[-1],
+        str(line.get_label()),
+        transform=ax.get_yaxis_transform(),
+        color=mpp.darken(line.get_color(), 0.15),
+        va="center",
+    )
 mpp.assert_figure(fig, warnings_as_errors=True)
 save(fig, "personal_mean_sem")
 
@@ -206,11 +210,13 @@ proxies = []
 # The reference is drawn on top of the series it overlaps (L6).
 for sample, pair, zorder in zip(samples.values(), (REFERENCE, TREATED), (4.0, 2.0)):
     counts, _ = np.histogram(sample, edges)
-    proxies.append(
-        mpp.plot_distribution(
-            ax, edges, counts, sample.size, fill=pair.fill, edge=pair.edge, zorder=zorder
-        )
+    proxy = mpp.plot_distribution(
+        ax, edges, counts, sample.size, fill=pair.fill, edge=pair.edge, zorder=zorder
     )
+    if pair == TREATED:  # Match the dashes on the distribution and its legend key (C6, L8).
+        ax.lines[-1].set_linestyle(mpp.SECONDARY_LINESTYLE)
+        proxy.set_linestyle(mpp.SECONDARY_LINESTYLE)
+    proxies.append(proxy)
 mpp.legend_inches(ax, 3.1, 1.9, loc="upper right", handles=proxies, labels=list(samples))
 mpp.auto_ticks(ax, left=0.0, right=6.0, bottom=0.0, top=12.0)
 ax.set(xlabel="Distance (\u00c5)", ylabel="Percent of samples")

@@ -623,7 +623,7 @@ L 260.37551 99.023309
 L 264.783673 108.781574 
 L 269.191837 118.208565 
 L 273.6 126.913013 
-" clip-path="url(#p8bccaddae5)" style="fill: none; stroke: #4f9bcb; stroke-width: 0.72; stroke-linecap: round"/>
+" clip-path="url(#p8bccaddae5)" style="fill: none; stroke: #3b7eb8; stroke-width: 0.72; stroke-linecap: round"/>
    </g>
    <g id="line2d_26">
     <path d="M 57.6 52.8 
@@ -676,7 +676,7 @@ L 260.37551 148.767107
 L 264.783673 148.131749 
 L 269.191837 145.531889 
 L 273.6 141.075433 
-" clip-path="url(#p8bccaddae5)" style="fill: none; stroke: #f34a36; stroke-width: 0.72; stroke-linecap: round"/>
+" clip-path="url(#p8bccaddae5)" style="fill: none; stroke-dasharray: 2.664,1.152; stroke-dashoffset: 0; stroke: #c8605b; stroke-width: 0.72"/>
    </g>
    <g id="patch_3">
     <path d="M 57.6 172.8 
@@ -1110,7 +1110,7 @@ z
      <path d="M 129.36 38.196 
 L 137.04 38.196 
 L 144.72 38.196 
-" style="fill: none; stroke: #4f9bcb; stroke-width: 0.72; stroke-linecap: round"/>
+" style="fill: none; stroke: #3b7eb8; stroke-width: 0.72; stroke-linecap: round"/>
     </g>
     <g id="text_17">
      <!-- $\sin(x)$ -->
@@ -1180,7 +1180,7 @@ z
      <path d="M 209.4 38.196 
 L 217.08 38.196 
 L 224.76 38.196 
-" style="fill: none; stroke: #f34a36; stroke-width: 0.72; stroke-linecap: round"/>
+" style="fill: none; stroke-dasharray: 2.664,1.152; stroke-dashoffset: 0; stroke: #c8605b; stroke-width: 0.72"/>
     </g>
     <g id="text_18">
      <!-- $\cos(x)$ -->
