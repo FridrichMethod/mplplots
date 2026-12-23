@@ -6,6 +6,7 @@ import re
 import subprocess
 import sys
 import warnings
+import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from itertools import pairwise
 from pathlib import Path
@@ -45,6 +46,7 @@ SEVERITY = {
     "spine-width": "error",
     "open-spines": "warning",
     "legend-frame": "error",
+    "rasterized-text": "warning",
     "axis-ends": "warning",
     "layout-engine": "error",
     "round-inches": "warning",
@@ -104,6 +106,7 @@ MUTATIONS: dict[str, Mutation] = {
     "spine-width": lambda _fig, ax: ax.spines["left"].set_linewidth(1.5),
     "open-spines": lambda _fig, ax: ax.spines["top"].set_visible(True),
     "legend-frame": lambda _fig, ax: ax.legend(frameon=True),
+    "rasterized-text": lambda _fig, ax: ax.xaxis.label.set_rasterized(True),
     "axis-ends": lambda _fig, ax: ax.set_xlim(0.0, 1.1),
     "layout-engine": lambda fig, _ax: fig.set_layout_engine("tight"),
     "round-inches": lambda fig, _ax: fig.set_size_inches(3.03, 2.0),
@@ -130,6 +133,76 @@ def test_messages_name_the_artist(clean: tuple[Figure, Axes]) -> None:
     (issue,) = [issue for issue in check_figure(fig) if issue.rule == "font-size"]
     assert "Signal" in issue.message
     assert "12" in issue.message
+
+
+@pytest.mark.parametrize(
+    ("layer", "missing"),
+    [
+        ("points", set()),
+        ("label", {"Time (s)"}),
+        ("axis", {"Signal"}),
+        ("legend", {"series"}),
+        ("panel", {"Time (s)", "Signal", "series"}),
+        ("threshold", {"Time (s)", "Signal"}),
+        ("raised axes", set()),
+    ],
+)
+def test_rasterized_text_agrees_with_svg(
+    clean: tuple[Figure, Axes], tmp_path: Path, layer: str, missing: set[str]
+) -> None:
+    fig, ax = clean
+    markers = ax.scatter([0.5], [0.3], color="#3b7eb8", zorder=1)
+    if layer == "points":
+        markers.set_rasterized(True)
+    elif layer == "label":
+        ax.xaxis.label.set_rasterized(True)
+    elif layer == "axis":
+        ax.yaxis.set_rasterized(True)
+    elif layer == "legend":
+        legend = ax.get_legend()
+        assert legend is not None
+        legend.set_rasterized(True)
+    elif layer == "panel":
+        ax.set_rasterized(True)
+    else:
+        # The scatter sits below the cutoff. Axis objects exactly at it are included too.
+        ax.set_rasterization_zorder(ax.xaxis.get_zorder())
+        if layer == "raised axes":
+            ax.xaxis.set_zorder(3)
+            ax.yaxis.set_zorder(3)
+
+    reported = found(fig, "rasterized-text")
+    (svg,) = mplplots.save_figure(
+        fig, tmp_path / "plot", formats=("svg",), editable_svg_text=True, dpi=72
+    )
+    root = ET.parse(svg)
+    assert root.find(".//{*}image") is not None
+    labels = {"Time (s)", "Signal", "series"}
+    assert labels - {t.text for t in root.findall(".//{*}text")} == missing
+    assert {s for s in labels if any(s in issue.message for issue in reported)} == missing
+    assert bool(reported) == bool(missing)
+
+
+def test_rasterized_text_skips_hidden_labels(clean: tuple[Figure, Axes]) -> None:
+    fig, ax = clean
+    ax.xaxis.set_rasterized(True)
+    ax.xaxis.set_visible(False)
+    ax.text(0.1, 0.2, "hidden", rasterized=True, visible=False)
+    assert not found(fig, "rasterized-text")
+
+
+def test_rasterization_needs_a_mark_below_the_cutoff(clean: tuple[Figure, Axes]) -> None:
+    fig, ax = clean
+    ax.set_rasterization_zorder(ax.xaxis.get_zorder())
+    assert not found(fig, "rasterized-text")
+
+
+def test_rasterized_text_reports_a_figure_label_once(clean: tuple[Figure, Axes]) -> None:
+    fig, _ = clean
+    fig.text(0.5, 0.5, "Summary", rasterized=True)
+    (issue,) = found(fig, "rasterized-text")
+    assert "figure" in issue.message and "Summary" in issue.message
+    assert "rasterized-text" not in rules(check_figure(fig, ignore={"rasterized-text"}))
 
 
 def test_math_exponents_and_tick_letters_pass(clean: tuple[Figure, Axes]) -> None:

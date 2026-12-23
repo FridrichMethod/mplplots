@@ -126,9 +126,12 @@ ax.set_ylabel("Area (\u00c5\u00b2)")  # a precomposed superscript two (T5)
   from the panel (`fig.colorbar(ax=...)`). Its outline is 0.6 pt, the minor tick width, and its
   major ticks are 2.5 pt long, so it reads lighter than the panel's axis lines; its minor ticks
   keep the style's length and spacing.
-- **L11.** An artist with thousands of marks (an embedding, a dense scatter) is drawn with
-  `rasterized=True`: the PDF and SVG hold it as a 600 dpi image, and the axes and text stay
-  vector. Data are never thinned to shrink a file.
+- **L11.** Keep axes, labels and ordinary curves as vectors in PDF and SVG. Leave images
+  such as heat maps at their intended resolution. For thousands of points, pass
+  `rasterized=True` to the scatter so only that layer becomes an image at the save resolution.
+  Keep all observations. When grouping dense marks with `ax.set_rasterization_zorder`, keep
+  the x and y axis objects, text and legend strictly above the cutoff. Raising a tick label
+  alone leaves its parent axis in the raster layer.
 - **L12.** An axis that counts items (a position in a sequence, a sample number) is the
   exception to ending on a major tick (L2): it runs from its first item to its last, since a
   tick beyond them would mark an item that does not exist. Pass both limits, as in
@@ -347,13 +350,19 @@ plt.close(fig)
 - **X1.** Every figure is saved with `save_figure` as PNG at 600 dpi, PDF and SVG, uncropped.
   The file has the figure's exact size whatever `savefig.bbox` a local matplotlibrc sets;
   `crop=True` trims to the drawn content and so breaks the inch layout.
-- **X2.** The PDF keeps text editable (TrueType) for Illustrator and Inkscape. The SVG stores
-  text as paths for PowerPoint and Keynote, which then show it as drawn on a machine without
-  Arial; `editable_svg_text=True` keeps SVG text as text.
-- **X3.** Output is deterministic: rerunning unchanged code reproduces the files byte for byte,
-  so a file that changes under version control is a figure that changed.
+- **X2.** PDF embeds TrueType text for editing. SVG outlines glyphs so they stay sharp on a
+  machine without Arial. Use `editable_svg_text=True` when the recipient needs live SVG text
+  and has the fonts. Both formats can contain raster data layers (L11).
+- **X3.** Check reproducibility by repeating the export with the same inputs, fonts and
+  library versions. A byte difference across environments can reflect font or encoder
+  changes. Before Matplotlib 3.10, SVG clip IDs can vary for clipped shapes.
 - **X4.** A caption draft is saved beside the figure: `caption=` writes `<path>_caption.txt`.
 - **X5.** Figure code reads precomputed results. It does not rerun an analysis.
+
+Use the SVG directly in a README or gallery that supports it. Keep the PNG and PDF from
+the same save. Inspect the PNG at the intended print width and the SVG at its actual page
+width. Zoom in on ticks, annotations and the boundary between images and vector marks.
+Creating an SVG wrapper around a PNG cannot recover the paths.
 
 ```python
 fig, (ax,) = mpp.grid_inches(width=2.5, height=1.5)
@@ -392,6 +401,7 @@ bold callout that a figure emphasizes on purpose) only with the reason in a comm
 | `spine-width` | error | L1, L10 (a color bar outline) |
 | `open-spines` | warning | L1 |
 | `legend-frame` | error | L9 |
+| `rasterized-text` | warning | L11, X2 (text inside a raster layer in PDF and SVG) |
 | `axis-ends` | warning | L2 (a color bar and an axis with names as tick labels are skipped), L12 (a counting axis is a stated exception) |
 | `layout-engine` | error | S2 |
 | `round-inches` | warning | S2, S3 (an exact derived size is a stated exception) |
@@ -400,8 +410,9 @@ bold callout that a figure emphasizes on purpose) only with the reason in a comm
 | `panel-letter` | warning | S6 (a single letter placed at a point in data coordinates names the point and is skipped) |
 | `default-color` | warning | C1, L8 (a legend proxy made without a color) |
 
-The other rules are judgment: what a color means, which interval a panel shows, whether a
-legend covers data. Check those by reading the rule and looking at the saved PNG at print size.
+Compare the source, caption and saved figure to check the meaning of colors, interval
+definitions and whether a legend covers data. The checker inspects live Matplotlib artists.
+It cannot recover text already embedded in an input image.
 
 ```python
 fig, (ax,) = mpp.grid_inches(width=2.0, height=1.5)
@@ -486,4 +497,5 @@ test_palette_is_sound()
 - Few replicates are shown individually; stars come from corrected values (E4, E5).
 - Distributions use `plot_distribution`, and the caption gives the bin width and denominator (E7).
 - `mpp.assert_figure(fig)` passes, and each `ignore` has a stated reason.
-- Saved with `save_figure` and a caption; the PNG was looked at; a rerun changes no file (X1-X4).
+- Check the PNG at print width and the SVG or PDF at high zoom. Keep the three exports
+  and caption together, and verify a rerun in the same environment (L11, X1-X4).

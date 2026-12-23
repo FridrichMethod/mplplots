@@ -6,6 +6,11 @@ All notable changes to mplplots are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `check_figure` warns about `rasterized-text` when a label, legend or axis would turn
+  into an image in PDF and SVG. Dense marks can still be rasterized on their own.
+
 ### Changed
 
 - Example scripts live in `examples/scripts/` and write their figures to `examples/assets/`.

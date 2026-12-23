@@ -129,6 +129,12 @@ _RULE_TABLE: tuple[tuple[str, Severity, str], ...] = (
     ("open-spines", "warning", "A drawn top or right spine where the style hides it."),
     ("legend-frame", "error", "A legend with a frame when the style sets legend.frameon: False."),
     (
+        "rasterized-text",
+        "warning",
+        "Text that would become part of an image in PDF and SVG, including an axis label or"
+        " a tick label inside a rasterized layer.",
+    ),
+    (
         "axis-ends",
         "warning",
         "An axis of numbers, other than a color bar's, that starts or ends between major ticks.",
@@ -962,6 +968,55 @@ def _check_legend_frame(context: _Context) -> Iterator[tuple[str, str]]:
             yield f"{owner} {_legend_name(legend)}", "has a frame; the style draws none"
 
 
+def _rasterized_artists(ax: _AxesBase) -> Iterator[Artist]:
+    """Yield a rasterized panel or the children drawn into its raster layer."""
+    if ax.get_rasterized():
+        yield ax
+        return
+    children = ax.get_children()
+    cutoff = ax.get_rasterization_zorder()
+    if cutoff is not None:
+        # Axes.draw removes the background, hidden frame and disabled axes before
+        # splitting the list. A child strictly below the cutoff starts a raster
+        # layer, which then includes children *at* the cutoff as well.
+        children = [
+            child
+            for child in children
+            if child is not ax.patch
+            and (ax.axison or not isinstance(child, Axis))
+            and ((ax.axison and ax.get_frame_on()) or not isinstance(child, Spine))
+        ]
+        if not any(child.get_zorder() < cutoff for child in children):
+            cutoff = None
+    for child in children:
+        if child.get_visible() and (
+            child.get_rasterized() or (cutoff is not None and child.get_zorder() <= cutoff)
+        ):
+            yield child
+
+
+def _check_rasterized_text(context: _Context) -> Iterator[tuple[str, str]]:
+    """Check L11 on drawn text, including labels rasterized through their parent."""
+    rasterized: set[Text] = set()
+    for _, ax in context.scene.axes:
+        for artist in _rasterized_artists(ax):
+            if isinstance(artist, Text):
+                rasterized.add(artist)
+            else:
+                rasterized.update(_nested_texts(artist))
+    for _, legend in context.scene.legends:
+        if legend.get_rasterized():
+            rasterized.update(_nested_texts(legend))
+
+    def problem(item: _Text) -> str | None:
+        """Only report text that the figure actually draws."""
+        if context.fig.get_rasterized() or item.text.get_rasterized() or item.text in rasterized:
+            return "rasterized in PDF and SVG. Keep labels above the raster layer"
+        return None
+
+    yield from _texts(context, problem)
+
+
 def _is_secondary(ax: _AxesBase) -> bool:
     """Return whether an axes is a secondary axis, whose limits follow its parent's."""
     # SecondaryAxis lives in a private module of Matplotlib, so it is recognized by its name.
@@ -1376,6 +1431,7 @@ _CHECKS: Mapping[str, _Check] = {
     "spine-width": _check_spine_width,
     "open-spines": _check_open_spines,
     "legend-frame": _check_legend_frame,
+    "rasterized-text": _check_rasterized_text,
     "axis-ends": _check_axis_ends,
     "layout-engine": _check_layout_engine,
     "round-inches": _check_round_inches,

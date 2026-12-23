@@ -61,6 +61,7 @@ GraphPadPrism style bold text at 11, 12, or 14 pt.
 | `spine-width` | error | A visible spine whose width differs from the style's `axes.linewidth`, or a colorbar outline whose width differs from the minor tick width |
 | `open-spines` | warning | A visible top or right spine where the style hides it |
 | `legend-frame` | error | A legend with a frame when the style has none |
+| `rasterized-text` | warning | Text marked for rasterization or drawn inside a rasterized axis, panel, legend or figure. See [keeping labels sharp](saving.md#keeping-labels-sharp). |
 | `axis-ends` | warning | An axis of numbers, other than a colorbar's, that starts or ends between major ticks; an axis whose tick labels are names is not checked. Hide the labels of an axis of items with `tick_params` (`labelleft=False`), not with an empty list of labels, which leaves an axis of numbers |
 | `layout-engine` | error | A figure with a layout engine (tight or constrained) |
 | `round-inches` | warning | A figure size, or an axes position or size, off the 0.05 in grid; a secondary axis takes its place from its parent and is not checked |
@@ -69,5 +70,9 @@ GraphPadPrism style bold text at 11, 12, or 14 pt.
 | `panel-letter` | warning | Text other than a tick label that is a single letter, such as `a`, `B`, or `(c)`; a text or annotation placed at a point in data coordinates names that point and is not reported |
 | `default-color` | warning | A line, patch, collection, text box, or annotation arrow in one of Matplotlib's ten default-cycle colors, or a legend key in one that no plotted mark has, such as a proxy made without a color (once per legend). Color-mapped marks and legend keys in the colors of their maps are not reported |
 
-The other rules of the style guide are judgment, such as what a color means or whether a legend
-covers data. Check those by looking at the saved PNG at print size.
+## What to review by eye
+
+Check the PNG at the intended print width for crowded labels, clipped marks, legends over
+data and series that merge in grayscale. In the SVG or PDF, zoom in where labels sit next
+to dense data. A label drawn inside an input image is already pixels when Matplotlib sees it.
+Finally, compare the axes, units, group order and interval definitions with the source.
