@@ -1,13 +1,13 @@
 """Showcase: a simulated neural population that prepares and drives reaches to eight targets.
 
-The left column shares one time axis: the epochs of the task and the speed of the hand; the spikes
-of 150 neurons in one trial, sorted by preferred direction, over a tint of their mean rates in 40
-other trials; the mean rate of the population; and the direction of the reach decoded from the last
-100 ms of spikes in 96 held-out trials, paler where the decoder is less certain. On the right are
-the trial averages in the plane of their two leading principal components, and the tuning of three
-neurons in the last 300 ms of the delay. The bottom row follows the rates of these neurons. Color
-is direction everywhere: of the reach, or the preferred one of a neuron. Bands and error bars are
-95% t intervals over 40 trials, and curves of rates are smoothed with a Gaussian of 20 ms.
+The left column shares one time axis. Under the task epochs and hand speed, ticks mark the spikes
+of 150 neurons in one trial, sorted by preferred direction. Their mean rates in 40 training trials
+set the tint behind the ticks. Below are the population rate and the direction of the reach
+decoded from the last 100 ms of spikes in 96 held-out trials, paler where the decoder is less
+certain. The right column shows the trial averages in the plane of their two leading principal
+components and the tuning of three neurons in the last 300 ms of the delay. The bottom row follows
+the rates of these neurons. Hue gives the reach direction or a neuron's preferred direction. Bands
+and error bars are 95% t intervals over 40 trials. A 20 ms Gaussian smooths the rate curves.
 
 The model is a linear, time-varying dynamical system with a complex latent state. In the delay the
 state relaxes to the point of the unit circle at the angle of the target. After the go cue it turns
@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Any
 
 import matplotlib.pyplot as plt
 import numpy as np
-from _common import PERSONAL, require_arial, save
+from _common import APRICOT, BLUE, CORAL, PERSONAL, PURPLE, ROSE, TEAL, require_arial, save
 from matplotlib.collections import LineCollection
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.ticker import MultipleLocator
@@ -35,21 +35,27 @@ if TYPE_CHECKING:
 
     type Array = NDArray[Any]
 
-NEUTRAL = mpp.ColorPair(fill="#cccccc", edge="#7a7a7a")
-# The other house roles in the order of their hues. Their edges make a cyclic color map, which is
-# used for directions only: one hue per reach direction, from 0 degrees on.
+NEUTRAL = mpp.ColorPair(fill="#e2e4e8", edge="#757a82")
+# One hue per reach direction, starting at 0 degrees.
 HUES = {
-    "blue": mpp.ColorPair(fill="#c3d9ec", edge="#2f6fa8"),
-    "teal": mpp.ColorPair(fill="#bfe3df", edge="#1f8a83"),
-    "green": mpp.ColorPair(fill="#c7e9c0", edge="#4f9d58"),
-    "lime": mpp.ColorPair(fill="#dde5b0", edge="#83912c"),  # midway in hue, for the eighth reach
-    "gold": mpp.ColorPair(fill="#f0dcae", edge="#b07d1a"),
-    "coral": mpp.ColorPair(fill="#f4c9bd", edge="#c8553d"),
-    "rose": mpp.ColorPair(fill="#efc6da", edge="#b8447a"),
-    "purple": mpp.ColorPair(fill="#c7c5dc", edge="#634895"),
+    "blue": BLUE,
+    "teal": TEAL,
+    "green": mpp.ColorPair(fill="#bfe6cb", edge="#3d8b5e"),
+    "lime": mpp.ColorPair(fill="#dfedb4", edge="#869232"),
+    "gold": APRICOT,
+    "coral": CORAL,
+    "rose": ROSE,
+    "purple": PURPLE,
 }
-RING = [pair.edge for pair in HUES.values()]
-WHEEL = LinearSegmentedColormap.from_list("direction", [*RING, RING[0]], N=720)
+
+
+def wheel(name: str, colors: list[str]) -> LinearSegmentedColormap:
+    """Close the cycle at 360 degrees with a color stop every half degree."""
+    return LinearSegmentedColormap.from_list(name, [*colors, colors[0]], N=721)
+
+
+WHEEL = wheel("direction", [pair.edge for pair in HUES.values()])
+FILLS = wheel("direction fills", [pair.fill for pair in HUES.values()])
 
 # Left, bottom, width and height of every axes, in inches.
 WIDTH, HEIGHT = 7.0, 7.0
@@ -86,9 +92,14 @@ HERO = 2  # the direction of the trial in the raster, 90 degrees
 T_975 = 2.023  # Student's t(0.975, 39), for the 95% interval of the mean of 40 trials
 
 
-def color(angles: Array) -> Array:
+def color(angles: Array, cmap: LinearSegmentedColormap = WHEEL) -> Array:
     """Return the color of each angle, given in radians."""
-    return WHEEL((angles / (2.0 * np.pi)) % 1.0)[..., :3]
+    return cmap((angles / (2.0 * np.pi)) % 1.0)[..., :3]
+
+
+def key_colors(angles: Array) -> Array:
+    """Use the same halfway shade on the direction strip and the rim of the polar plot."""
+    return 0.5 * (color(angles) + color(angles, FILLS))
 
 
 def tint(colors: Array, strength: Array | float) -> Array:
@@ -260,14 +271,16 @@ def draw_raster(ax: Axes, strip: Axes, counts: Array, average: Array, preferred:
     times = TIMES[SHOWN][bins] + STEP * np.random.default_rng(1).uniform(-0.5, 0.5, rows.size)
     # A spike is taller than its row, or it would print as a square.
     starts, ends = (np.column_stack([times, rows + edge]) for edge in (-0.4, 1.4))
-    add_segments(ax, starts, ends, colors[rows], linewidths=0.7, rasterized=True)
-    glow = tint(colors[:, None], 0.65 * average / average.max())
-    ax.imshow(glow, origin="lower", aspect="auto", extent=(START, END, 0, NEURONS), zorder=0)
+    add_segments(ax, starts, ends, colors[rows], linewidths=0.8, rasterized=True)
+    rates = tint(color(preferred, FILLS)[:, None], average / average.max())
+    ax.imshow(rates, origin="lower", aspect="auto", extent=(START, END, 0, NEURONS), zorder=0)
     ax.set_ylim(0, NEURONS)
     ax.yaxis.set_visible(False)
     ax.spines["left"].set_visible(False)
 
-    strip.imshow(colors[:, None], origin="lower", aspect="auto", extent=(0, 1, 0, NEURONS))
+    strip.imshow(
+        key_colors(preferred)[:, None], origin="lower", aspect="auto", extent=(0, 1, 0, NEURONS)
+    )
     middles = np.arange(NEURONS) + 0.5
     set_direction_ticks(strip, np.interp(np.rad2deg(DIRECTIONS), degrees(preferred), middles))
     strip.set_ylabel("Preferred direction (\u00b0)")
@@ -311,7 +324,7 @@ def draw_plane(ax: Axes, states: Array, fraction: float) -> None:
             "linewidth": 0.0, "shrinkA": 0.0, "shrinkB": 0.0}  # fmt: skip
     reach = np.linalg.norm(states, axis=-1).max()
     for path, angle, shade in zip(states, DIRECTIONS, color(DIRECTIONS)):
-        shades, widths = tint(shade, 0.35 + 0.65 * age), 0.8 + age
+        shades, widths = tint(shade, 0.48 + 0.52 * age), 0.8 + age
         # The line stops inside the arrow head, before the head is narrower than the line.
         neck = np.flatnonzero(np.linalg.norm(path - path[-1], axis=1) > 0.05 * reach)[-1]
         add_segments(ax, path[:neck], path[1 : neck + 1], shades[:neck], linewidths=widths[:neck],
@@ -347,7 +360,7 @@ def draw_tuning(ax: Any, counts: Array, beta: Array, colors: Array) -> None:
         inside = np.interp(gap, circle, fit) - 4.0
         ax.text(gap, inside, str(i + 1), color=shade, ha="center", va="center")
     wide = np.deg2rad(1.5)  # overlapping bars leave no seams
-    ax.bar(circle[1:], 3.0, wide, WHEEL_RADIUS, color=color(circle[1:]), clip_on=False)
+    ax.bar(circle[1:], 3.0, wide, WHEEL_RADIUS, color=key_colors(circle[1:]), clip_on=False)
     # The innermost ring, not the center, is 0 Hz, which keeps the low rates apart.
     ax.set(ylim=(0.0, WHEEL_RADIUS), rorigin=-8.0)
     ax.text(0.0, -8.0, "0", color=NEUTRAL.edge, ha="center", va="center")
@@ -369,11 +382,11 @@ def draw_ridges(ax: Axes, rates: Array) -> None:
     """Draw the mean rate of one neuron with its 95% t interval, one ridge per direction."""
     times, scaled = TIMES[SHOWN], RIDGE_SCALE * rates
     mean, half = scaled.mean(axis=0), half_width(scaled)
+    fills = color(DIRECTIONS, FILLS)
     for i, shade in reversed(list(enumerate(color(DIRECTIONS)))):  # from back to front
         level, middle = 45.0 * i, 45.0 * i + mean[i]
-        pale = tint(shade, 0.3)  # opaque, so that a ridge hides those behind it
         band = {"color": shade, "alpha": mpp.BAND_ALPHA, "linewidth": 0}
-        ax.fill_between(times, level, middle, color=pale, linewidth=0)
+        ax.fill_between(times, level, middle, color=fills[i], linewidth=0)
         ax.fill_between(times, middle - half[i], middle + half[i], **band)
         ax.plot(times, middle, color=shade, linewidth=1.0)
     ax.set_ylim(-10.0, 435.0)

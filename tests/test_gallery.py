@@ -30,7 +30,15 @@ def test_pastel_outlines_preserve_hue_and_saturation(monkeypatch: pytest.MonkeyP
 @pytest.mark.parametrize(
     ("module", "scale", "direction"),
     [
+        ("showcase_cells", "PSEUDOTIME", 1),
+        ("showcase_cells", "EXPRESSION", -1),
+        ("showcase_contacts", "CONFIDENCE", -1),
+        ("showcase_contacts", "ERROR", -1),
+        ("showcase_contacts", "BETWEEN", -1),
         ("showcase_diffusion", "DENSITY_MAP", -1),
+        ("showcase_evolution", "ACTIVITY_MAP", 1),
+        ("showcase_genome", "LINKAGE_MAP", -1),
+        ("showcase_genome", "OPEN_MAP", -1),
         ("showcase_landscape", "ENERGY_MAP", 1),
         ("showcase_landscape", "PROGRESS_MAP", -1),
         ("showcase_patterns", "CONCENTRATION", -1),

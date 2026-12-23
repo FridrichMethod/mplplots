@@ -7,13 +7,16 @@ a thermal fluctuation of an elastic network, softer in the loops, and a random r
 about the linker, after which the restraints repair bonds and clashes. Everything else is measured on
 them against the reference fold.
 
-Left: the reference fold, colored by its mean C-alpha lDDT, in front of Domain 2 of the predictions
-after a fit on Domain 1. Dashed lines are the contacts between the domains, darker the more
-predictions keep them. Below: the share of the long-range contacts of the reference (C-alpha atoms
-closer than 8 angstroms, at least 24 residues apart) that each prediction keeps, against the RMSD of
-its Domain 2 after that fit. Right, along one residue axis: those contacts; the distances in the
-reference (above the diagonal) and the share of the predictions in contact (below); the mean aligned
-error; and the lDDT, as the mean and the 10th to 90th percentile of the predictions.
+On the left, the reference fold, colored by mean C-alpha lDDT, sits in front of Domain 2 of the
+predictions after a fit on Domain 1. Dashed lines mark contacts between the domains, darker when
+more predictions keep them. The scatter below shows the share of long-range reference contacts
+(C-alpha atoms closer than 8 angstroms, at least 24 residues apart) that each prediction keeps
+against its Domain 2 RMSD after that fit. Each gray line joins the two shares for one prediction.
+
+On the right, the contact arcs, two maps and lDDT profile share one residue axis. The first map
+shows reference distances above the diagonal and the share of predictions in contact below it.
+The second shows mean aligned error. The profile gives the mean and the 10th to 90th percentile
+of lDDT across predictions.
 
 The marks of the pairs between the domains differ from the others without color too: circles among
 squares, heavy arcs among thin ones, dashes on the fold and a box around their blocks of the map.
@@ -33,10 +36,10 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 
 import matplotlib.pyplot as plt
 import numpy as np
-from _common import PERSONAL, require_arial, save
+from _common import BLUE, CORAL, PERSONAL, PURPLE, TEAL, require_arial, save
 from matplotlib.cm import ScalarMappable
 from matplotlib.collections import LineCollection, PolyCollection
-from matplotlib.colors import LinearSegmentedColormap, ListedColormap, Normalize
+from matplotlib.colors import LinearSegmentedColormap, ListedColormap, Normalize, to_rgb
 from matplotlib.patches import Rectangle
 from matplotlib.ticker import MultipleLocator
 from numpy.typing import NDArray
@@ -50,23 +53,35 @@ if TYPE_CHECKING:
 Array = NDArray[Any]
 Span = tuple[str, int, int]  # a name and the first and last index of a stretch of the chain
 
+GRAY = mpp.ColorPair(fill="#cdd1d5", edge="#68727d")
+GOLD = mpp.ColorPair(fill="#fff0b2", edge="#ae7b35")
 PALETTE = {
-    "other contacts": mpp.ColorPair(fill="#cccccc", edge="#7a7a7a"),
-    "between domains": mpp.ColorPair(fill="#f4c9bd", edge="#c8553d"),
-    "high confidence": mpp.ColorPair(fill="#c3d9ec", edge="#2f6fa8"),
-    "medium confidence": mpp.ColorPair(fill="#bfe3df", edge="#1f8a83"),
-    "low confidence": mpp.ColorPair(fill="#f0dcae", edge="#b07d1a"),
+    "other contacts": GRAY,
+    "between domains": CORAL,
+    "high confidence": mpp.ColorPair(fill="#b4d7f0", edge=BLUE.edge),
+    "medium confidence": mpp.ColorPair(fill="#bfebd9", edge=TEAL.edge),
+    "low confidence": GOLD,
+    "aligned error": PURPLE,
 }
-GRAY, CORAL, BLUE, TEAL, GOLD = PALETTE.values()
 ramp = LinearSegmentedColormap.from_list
-# Dark means reliable in the fold, the lDDT and the error map, which reads the ramp backward. The
-# stops space the colors by their lightness.
-MIDDLE, NAVY = mpp.darken(TEAL.fill, 0.2), mpp.darken(BLUE.edge, 0.25)
-CONFIDENCE = ramp("confidence", [(0.0, GOLD.fill), (0.3, MIDDLE), (0.8, BLUE.edge), (1.0, NAVY)])
+# The ribbon and the profile share one scale. Its 48 shades darken with lDDT in 8-bit RGB.
+OUTLINE = mpp.darken(BLUE.edge, 0.2)
+SKY = "#7fa8d9"
+CONFIDENCE = ramp(
+    "confidence",
+    [
+        (0.0, GOLD.fill),
+        (0.35, PALETTE["medium confidence"].fill),
+        (0.72, PALETTE["high confidence"].fill),
+        (1.0, SKY),
+    ],
+    N=48,
+)
+# Aligned error has its own scale, from white at zero to lavender at the largest errors.
+ERROR = ramp("error", [(0.0, "white"), (0.32, PURPLE.fill), (1.0, PURPLE.edge)])
 # Dark means close or often in contact, between the domains and elsewhere.
-BRICK = mpp.darken(CORAL.edge, 0.3)
-BETWEEN = ramp("between", [(0.0, "white"), (0.3, CORAL.fill), (0.75, CORAL.edge), (1.0, BRICK)])
-ELSEWHERE = ramp("other", ["white", GRAY.fill, GRAY.edge])
+BETWEEN = ramp("between", [(0.0, "white"), (0.25, CORAL.fill), (1.0, CORAL.edge)])
+ELSEWHERE = ramp("other", [(0.0, "white"), (0.35, GRAY.fill), (1.0, GRAY.edge)])
 # A line shows less of its color than an area, so the arcs and the dashes leave out the pale start
 # of the ramps: a contact that few predictions keep still shows, in a gray print too.
 SHOWN = np.linspace(0.4, 1.0, 256)
@@ -123,9 +138,6 @@ VIEW = (26.0, -19.0, -93.0)  # the rotation vector that turns the fold toward th
 
 PER_RESIDUE, AROUND = 20, 48  # cells of the ribbon along and around the chain
 TUBE, HELIX, STRAND, HEAD = 0.36, 1.35, 1.15, 2.5  # half widths of the ribbon in angstroms
-# The key light and four dim lights around the viewer, each with its strength.
-LIGHTS = ((-0.45, 0.6, 0.7), (1, 0, 0.7), (-1, 0, 0.7), (0, 1, 0.7), (0, -1, 0.7))
-STRENGTHS = (0.45, 0.12, 0.12, 0.12, 0.12)
 
 
 def unit(vectors: Any) -> Array:
@@ -334,31 +346,14 @@ def cells(grid: Array) -> Array:
     return np.stack(corners, axis=2).reshape(-1, 4, 3)
 
 
-def shade(points: Array, normals: Array, base: Array, atoms: Array) -> Array:
-    """Return the lit colors of surface points, with soft shadows and fog that adds depth."""
-    bright = np.full(len(points), 0.5)
-    for light, strength in zip(unit(LIGHTS), STRENGTHS):
-        shadow = np.zeros(len(points))
-        for atom in atoms:  # an atom dims the points within about 2 angstroms of its shadow
-            offsets = atom - points
-            height = offsets @ light
-            shadow += np.exp((height**2 - (offsets**2).sum(axis=1)) / 8.0) * (height > 2.0)
-        bright += strength * np.exp(-0.4 * shadow) * np.clip(normals @ light, 0.0, None)
-    halfway = unit(unit(LIGHTS)[0] + np.array([0.0, 0.0, 1.0]))
-    shine = 0.15 * np.clip(normals @ halfway, 0.0, None) ** 40
-    colors = np.clip(base * bright[:, None] + shine[:, None], 0.0, 1.0)
-    fog = 0.4 * (points[:, 2:].max() - points[:, 2:]) / np.ptp(points[:, 2])
-    return colors * (1.0 - fog) + fog
-
-
 def draw_molecule(ax: Axes, chain: Array, spans: list[Span], score: Array, kept: Array) -> None:
     """Draw the ribbon and the contacts between the domains, the farthest parts first."""
     points, normals = ribbon(chain, spans)
     faces, facing = cells(points), cells(normals).mean(axis=1)
     near = facing[:, 2] > 0.0
     residue = np.tile(np.arange(points.shape[1] - 1) / PER_RESIDUE, AROUND)[near]
-    base = CONFIDENCE(LDDT_RANGE(np.interp(residue, np.arange(N), score)))[:, :3]
-    lit = shade(faces[near].mean(axis=1), facing[near], base, chain)
+    # Flat fills give every face at a given score the exact color of its lDDT key.
+    fills = CONFIDENCE(LDDT_RANGE(np.interp(residue, np.arange(N), score)))[:, :3]
     # The far side of the ribbon, slightly swollen, shows as a dark outline of the near side.
     outline = cells(points + 0.1 * normals)[~near]
     # A contact is a row of 12 dashes, cells without area that show only their edge. They are
@@ -369,13 +364,13 @@ def draw_molecule(ax: Axes, chain: Array, spans: list[Span], score: Array, kept:
 
     corners: Any = np.concatenate([faces[near], outline, np.stack(dashes, 2).reshape(-1, 4, 3)])
     coral = np.repeat(BETWEEN_LINES(kept[first, second])[:, :3], 12, axis=0)
-    colors = np.concatenate([lit, np.tile([0.2, 0.2, 0.25], (len(outline), 1)), coral])
+    colors = np.concatenate([fills, np.tile(to_rgb(OUTLINE), (len(outline), 1)), coral])
     order = np.argsort(corners[..., 2].mean(axis=1), kind="stable")
-    part = np.repeat([0, 1, 2], [len(lit), len(outline), len(coral)])[order]
+    part = np.repeat([0, 1, 2], [len(fills), len(outline), len(coral)])[order]
     style: dict[str, Any] = {
-        "facecolors": np.round(colors[order] * 48) / 48,  # fine steps keep the file small
+        "facecolors": colors[order],
         "edgecolors": "face",
-        "linewidths": np.array([0.25, 0.25, 1.3])[part],
+        "linewidths": np.array([0.25, 0.25, 1.4])[part],
         "antialiaseds": part > 0,  # smooth edges would show the seams between the cells
         "rasterized": True,  # some 150,000 cells (L11)
     }
@@ -387,13 +382,15 @@ def draw_hero(ax: Axes, chain: Array, predictions: Array) -> None:
     traces = [spline(prediction[DOMAIN == 2], 6)[:, :2] for prediction in predictions]
     # Each trace covers a wider white one, so that crossing traces stay apart.
     pairs = [trace for trace in traces for _ in range(2)]
-    style: dict[str, Any] = {"colors": ["white", GRAY.fill], "linewidths": [2.2, 1.0]}
+    style: dict[str, Any] = {"colors": ["white", GRAY.fill], "linewidths": [2.0, 0.95]}
     ax.add_collection(LineCollection(pairs, zorder=0, clip_on=False, **style))
     half = HERO[2] / 2 * ANGSTROMS_PER_INCH
     ax.set(xlim=(-half, half), ylim=(HERO_LOW, HERO_LOW + HERO[3] * ANGSTROMS_PER_INCH))
     ax.axis("off")
-    ax.text(chain[0, 0] - 1.8, chain[0, 1] - 3.0, "1", ha="right")
-    ax.text(chain[-1, 0] + 0.8, chain[-1, 1] + 0.8, f"{N}")
+    ax.text(chain[0, 0] - 2.1, chain[0, 1] - 3.0, "1", ha="right")
+    # Clear the traces just behind the last residue number.
+    paper = {"facecolor": "white", "edgecolor": "none", "pad": 0.5}
+    ax.text(chain[-1, 0] + 0.8, chain[-1, 1] + 0.8, f"{N}", bbox=paper)
     ax.text(-19.4, -10.0, "Domain 1")
     ax.text(19.4, 33.9, "Domain 2", ha="right", va="top")
     ax.text(19.4, 32.15, f"{len(traces)} predictions", ha="right", va="top", color=GRAY.edge)
@@ -407,12 +404,13 @@ def draw_hero(ax: Axes, chain: Array, predictions: Array) -> None:
 def draw_kept(ax: Axes, moved: Array, between: Array, other: Array) -> None:
     """Draw the share of the contacts that each prediction keeps against its Domain 2 RMSD."""
     dots: dict[str, Any] = {"s": 22, "linewidths": 0.5, "alpha": mpp.SCATTER_ALPHA}  # L7
+    ax.vlines(moved, 100 * other, 100 * between, color=GRAY.fill, linewidth=0.6, zorder=0)
     for share, pair, marker in ((other, GRAY, "s"), (between, CORAL, "o")):
         dots |= {"color": pair.fill, "edgecolor": pair.edge, "marker": marker}
-        ax.scatter(moved, 100 * share, clip_on=False, **dots)
+        ax.scatter(moved, 100 * share, clip_on=False, zorder=3, **dots)
     # Each name stands to the right of its marks: in the row of the squares, beside the circles.
-    ax.text(10, 88, "Elsewhere", color=GRAY.edge, ha="right", va="center")
-    ax.text(10, 25, "Between domains", color=CORAL.edge, ha="right", va="center")
+    ax.text(9.15, 88, "Elsewhere", color=GRAY.edge, ha="center", va="center")
+    ax.text(9.15, 38, "Between\ndomains", color=CORAL.edge, ha="center", va="center")
     ax.set(xlim=(0, 10), ylim=(0, 100), ylabel="Contacts kept (%)")
     ax.set_xlabel("Domain 2 RMSD (\u00c5)")
     ax.xaxis.set_major_locator(MultipleLocator(2))
@@ -523,6 +521,8 @@ def draw_score(ax: Axes, scores: Array) -> None:
     ax.fill_between(x, low, high, color=GRAY.fill, alpha=mpp.BAND_ALPHA, linewidth=0)
     points = np.stack([x, mean], axis=1)
     pieces = list(np.stack([points[:-1], points[1:]], axis=1))
+    # An outline keeps the pale troughs visible against the percentile band in grayscale.
+    ax.plot(x, mean, color=OUTLINE, linewidth=1.9, zorder=1.9)
     line = LineCollection(pieces, cmap=CONFIDENCE, norm=LDDT_RANGE, linewidth=1.2, capstyle="round")
     line.set_array((mean[1:] + mean[:-1]) / 2)
     ax.add_collection(line)
@@ -573,7 +573,7 @@ def main() -> None:
     ax_map.text(147, 63, "Reference", ha="right", va="center")
     ax_map.text(4, 104, "Predictions", va="center")
     ax_error = mpp.add_axes_inches(fig, bottom=ERROR_MAP, height=MAP_SIZE, **column)
-    limits = {"cmap": CONFIDENCE.reversed(), "vmin": 0.0, "vmax": 12.0}
+    limits = {"cmap": ERROR, "vmin": 0.0, "vmax": 12.0}
     image = draw_map(ax_error, error, "Aligned residue", "white", **limits)
     domains = [("Domain 1", 0, 91), ("Domain 2", 98, N - 1)]
     for ax, bottom, names in ((ax_map, CONTACT_MAP, spans), (ax_error, ERROR_MAP, domains)):

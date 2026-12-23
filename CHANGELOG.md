@@ -13,6 +13,8 @@ All notable changes to mplplots are recorded here. The format follows
   and use line patterns or marker shapes to distinguish groups in grayscale.
 - The graphene, reaction-diffusion, free-energy and spectroscopy examples use light color
   scales on white with contours, symbols and line styles to distinguish features.
+- The contact map, genome scan, neural traces, cell fates, directed evolution and seedling
+  examples use consistent colors across related panels and white backgrounds.
 - `README.md` leads with the gallery: a banner with all eleven showcase figures, which
   `examples/scripts/readme_banner.py` draws from their images, and four of the figures at page scale.
   Installation, the quick start and a table of the features follow, and the details they used to

@@ -1,12 +1,12 @@
 """Draw a simulated single-cell differentiation atlas: the showcase figure ``showcase_cells``.
 
-Progenitors cycle, leave the cycle at one phase, and take two binary decisions that lead to four
-fates, A to D. Upper left: an embedding of 17,500 cells with the flow of the model, and a small
-copy colored by pseudotime; white circles mark the decisions. Upper right: the states of all cells
-on days 0 to 6, joined by the cells that move between them, and three gene programs along
-pseudotime (mean and SD across cells) on both sides of the decision that switches them. Bottom:
-marker genes in each state of the lineage tree, four per program, at 1/8, 3/8, 5/8 and 7/8 of its
-genes in the order in which they switch on.
+Progenitors leave the cycle at one phase and take two binary decisions that lead to four fates,
+A to D. The embedding at upper left shows 17,500 cells and the flow of the model. The density
+bands show the local mean cell color, white circles mark decisions and the inset shows pseudotime.
+At upper right, ribbons join the states of the same cells on days 0 to 6. Below them, three gene
+programs are plotted against pseudotime (mean and SD across cells) on both sides of the decision
+that switches them. The bottom panel shows four marker genes per program in each state of the
+lineage tree, at 1/8, 3/8, 5/8 and 7/8 of its genes in the order in which they switch on.
 
 All data come from one generative model. The latent state of a cell is its cycle phase, its
 pseudotime and two decision variables that follow stochastic pitchfork equations; it sets the
@@ -19,11 +19,12 @@ from typing import Any, NamedTuple
 
 import matplotlib.pyplot as plt
 import numpy as np
-from _common import PERSONAL, require_arial, save
+from _common import APRICOT, BLUE, PERSONAL, PURPLE, ROSE, TEAL, require_arial, save
 from matplotlib.axes import Axes
 from matplotlib.cm import ScalarMappable
 from matplotlib.collections import PathCollection
 from matplotlib.colors import LinearSegmentedColormap, to_rgb
+from matplotlib.patheffects import Normal, Stroke
 from matplotlib.ticker import NullLocator
 from numpy.typing import NDArray
 
@@ -44,26 +45,32 @@ class State(NamedTuple):
     side: str  # the horizontal alignment of the name
 
 
-# In the order of the tree. A state before its fates part has their mean hue, lightened.
+# In tree order. The two branches keep their cool and warm colors across panels.
 STATES = (
-    State("Cycling", 45, 0, mpp.ColorPair("#cccccc", "#7a7a7a"), (-2.4, -3.6), "center"),
-    State("Primed", 30, 1, mpp.ColorPair("#dfdfdf", "#afafaf"), (-0.6, 1.8), "center"),
-    State("AB", 20, 2, mpp.ColorPair("#cbe0e6", "#7db1bf"), (1.3, -1.3), "left"),
-    State("Fate A", 35, 3, mpp.ColorPair("#c3d9ec", "#2f6fa8"), (3.0, 0.5), "left"),
-    State("Fate B", 35, 3, mpp.ColorPair("#bfe3df", "#1f8a83"), (0.0, 2.5), "center"),
-    State("CD", 20, 2, mpp.ColorPair("#efdbcc", "#d6a680"), (0.9, 1.1), "left"),
-    State("Fate C", 35, 3, mpp.ColorPair("#f0dcae", "#b07d1a"), (0.0, -2.5), "center"),
-    State("Fate D", 35, 3, mpp.ColorPair("#f4c9bd", "#c8553d"), (3.0, -0.5), "left"),
+    State("Cycling", 45, 0, mpp.ColorPair("#d7d2f0", "#7b69b2"), (-2.4, -3.6), "center"),
+    State("Primed", 30, 1, mpp.ColorPair("#e2e4e8", "#858b92"), (-0.6, 1.8), "center"),
+    State("AB", 20, 2, mpp.ColorPair("#bbe7ee", "#3795a4"), (1.5, -1.55), "left"),
+    State("Fate A", 35, 3, BLUE, (3.0, 0.5), "left"),
+    State("Fate B", 35, 3, TEAL, (0.0, 2.5), "center"),
+    State("CD", 20, 2, mpp.ColorPair("#f8cebb", "#c27858"), (1.2, 1.45), "left"),
+    State("Fate C", 35, 3, APRICOT, (0.0, -2.5), "center"),
+    State("Fate D", 35, 3, ROSE, (3.0, -0.5), "left"),
 )
 NAMES = [state.name for state in STATES]
-COLORS = [state.pair.edge for state in STATES]
+# Dense dots act like areas. Use an opaque mix so overlaps keep the same color.
+EDGES = np.array([to_rgb(state.pair.edge) for state in STATES])
+FILLS = np.array([to_rgb(state.pair.fill) for state in STATES])
+COLORS = 0.6 * EDGES + 0.4 * FILLS
+LABELS = {state.name: mpp.darken(state.pair.edge, 0.25) for state in STATES}
 FATES = [k for k, state in enumerate(STATES) if state.depth == 3]
 PAIRS = dict(zip(NAMES, [state.pair for state in STATES]))
-FLOORS = {"Primed": 2.0, "AB": 2.0, "CD": 2.0}  # the contrast of the light states, all labeled
-PURPLE = mpp.ColorPair("#c7c5dc", "#634895")  # expression
-# From pale to dark violet, with the colors placed so that the lightness falls evenly.
+# Keep the smallest dots visible on white, even at low expression.
 EXPRESSION = LinearSegmentedColormap.from_list(
-    "expression", list(zip((0.0, 0.13, 0.71, 1.0), ("#e2e0ed", *PURPLE, "#2c1a4d")))
+    "expression", [(0.0, "#f0edf8"), (0.25, PURPLE.fill), (1.0, PURPLE.edge)]
+)
+# At 80 steps the inset stays ordered in lightness after conversion to 8-bit RGB.
+PSEUDOTIME = LinearSegmentedColormap.from_list(
+    "pseudotime", [PURPLE.edge, "#86aed9", "#9dd5cc", "#fde9d2"], N=80
 )
 EXPRESSION_LABEL = r"Mean $\ln(1 + \mathrm{CP10k})$"  # CP10k: counts per 10,000 of the cell
 # After the genes of the programs come 40 that vary for reasons unrelated to fate and 55 steady.
@@ -86,7 +93,7 @@ DOTS_BAR = (5.55, 0.3, 1.0, 0.1)
 
 MAP_SCALE, INSET_SCALE = 4.6, 21.0  # units of the embedding per inch
 CIRCLE: dict[str, Any] = {"marker": "o", "ls": "none", "mfc": "white", "ms": 4.0, "zorder": 6.0}
-DOT_AREA = 0.7  # square points per percent of expressing cells
+DOT_AREA = 0.8  # square points per percent of expressing cells
 
 
 class Atlas(NamedTuple):
@@ -307,31 +314,53 @@ def draw_flow(ax: Axes, atlas: Atlas, edges: list[Array]) -> None:
     starts = [np.median(atlas.position[way], axis=0) for way in ways]
     around: dict[str, Any] = {"density": 1.6, "minlength": 0.3, "num_arrows": 4}
     ahead: dict[str, Any] = {"start_points": starts, "broken_streamlines": False, "num_arrows": 4}
-    lines: dict[str, Any] = {"linewidth": 0.5 + 0.08 * np.minimum(speed, 6.0), "color": "0.1"}
-    lines |= {"arrowsize": 0.7, "integration_max_step_scale": 0.3}
+    lines: dict[str, Any] = {"linewidth": 0.55 + 0.08 * np.minimum(speed, 6.0), "color": "#424950"}
+    lines |= {"arrowsize": 0.85, "integration_max_step_scale": 0.3}
     x, y = (0.5 * (edge[1:] + edge[:-1]) for edge in edges)
     # Only where there are cells, which are dense in the cycle and sparse on the way to a fate.
     cycle, tree = ring & (share > 0.3), ~ring & (share > 0.02) & (speed > 1.0)
     for place, options in ((cycle, around), (tree, ahead)):
         u, v = np.where(place, velocity, np.nan)
-        ax.streamplot(x, y, u, v, **lines, **options)
+        streams = ax.streamplot(x, y, u, v, **lines, **options)
+        # Round caps keep the white outline from showing through at the segment joins.
+        streams.lines.set_capstyle("round")
+        streams.lines.set_path_effects([Stroke(linewidth=2.15, foreground="white"), Normal()])
+
+
+def draw_density(ax: Axes, points: Array, colors: Array, edges: list[Array]) -> None:
+    """Tint the two density bands with the local mean color of the cells."""
+    x, y = (0.5 * (edge[1:] + edge[:-1]) for edge in edges)
+    density = smooth_sum(points, edges, 3.5)
+    channels = [smooth_sum(points, edges, 3.5, channel) for channel in colors.T]
+    rgb = np.stack(channels, axis=-1) / np.maximum(density[..., None], 1e-9)
+    bands = ax.contourf(x, y, density / density.max(), [0.02, 0.1, 1.0], colors="none", zorder=0)
+    # Clip the smooth color field to the same density thresholds for every state.
+    for path, alpha in zip(bands.get_paths(), (0.1, 0.22), strict=True):
+        tint = ax.imshow(
+            rgb,
+            origin="lower",
+            extent=(*ax.get_xlim(), *ax.get_ylim()),
+            aspect="auto",
+            interpolation="bilinear",
+            alpha=alpha,
+            rasterized=True,
+            zorder=0,
+        )
+        tint.set_clip_path(path, ax.transData)
 
 
 def draw_map(ax: Axes, atlas: Atlas) -> None:
     """Draw the embedding over its density, the flow of the model and the state names."""
-    colors = np.array([to_rgb(color) for color in COLORS])
-    draw_cells(ax, atlas, MAP_SCALE, s=1.6, c=colors[atlas.state])
+    colors = COLORS[atlas.state]
+    draw_cells(ax, atlas, MAP_SCALE, s=1.65, c=colors)
     (left, right), (bottom, top) = ax.get_xlim(), ax.get_ylim()
     # A grid with 40 pixels per inch for the density and the flow.
     across, up = (round(40.0 * length) + 1 for length in MAP[2:])
     edges = [np.linspace(left, right, across), np.linspace(bottom, top, up)]
-    x, y = (0.5 * (edge[1:] + edge[:-1]) for edge in edges)
-    density = smooth_sum(atlas.position, edges, 3.5)
-    ax.contourf(x, y, density / density.max(), [0.02, 0.1, 1.0], colors=["0.95", "0.9"], zorder=0)
+    draw_density(ax, atlas.position, colors, edges)
     for k, state in enumerate(STATES):
         x0, y0 = np.median(atlas.position[atlas.state == k], axis=0) + state.spot
-        color = COLORS[k] if k in FATES else "black"
-        ax.text(x0, y0, state.name, color=color, ha=state.side, va="center")
+        ax.text(x0, y0, state.name, color=LABELS[state.name], ha=state.side, va="center")
     s, first = atlas.latent[:2]
     here = [np.abs(s - decision) < 0.02 for decision in DECISIONS]
     for cells in (here[0], here[1] & (first < 0.0), here[1] & (first > 0.0)):
@@ -356,8 +385,9 @@ def draw_shares(ax: Axes, atlas: Atlas) -> None:
     """Draw the share of the cells in each state on every day, joined by the cells that move."""
     # From the top: a branch lies between its two fates, and the undecided cells in the middle.
     names = ("Fate A", "AB", "Fate B", "Primed", "Cycling", "Fate C", "CD", "Fate D")
-    colors, size = np.array([to_rgb(PAIRS[name].edge) for name in names]), len(names)
-    states = np.argsort([NAMES.index(name) for name in names])[atlas.states]  # indices in names
+    order = [NAMES.index(name) for name in names]
+    colors, size = COLORS[order], len(names)
+    states = np.argsort(order)[atlas.states]  # indices in names
     shares = np.stack([np.bincount(row, minlength=size) for row in states]) * 100.0 / CELLS
     tops = 100.0 - np.cumsum(shares, axis=1) + shares
     half = 0.09  # half the width of a bar, in days
@@ -368,7 +398,7 @@ def draw_shares(ax: Axes, atlas: Atlas) -> None:
     # state to that of the other, clipped to the outline of the ribbon.
     way = np.linspace(0.0, 1.0, 65)
     rise = way**2 * (3.0 - 2.0 * way)
-    fade: dict[str, Any] = {"aspect": "auto", "alpha": 0.45, "rasterized": True}
+    fade: dict[str, Any] = {"aspect": "auto", "alpha": 0.6, "rasterized": True}
     for day in range(DAYS - 1):
         x = day + half + (1.0 - 2.0 * half) * way
         pairs = np.bincount(size * states[day] + states[day + 1], minlength=size**2)
@@ -383,7 +413,7 @@ def draw_shares(ax: Axes, atlas: Atlas) -> None:
             image.set_clip_path(ax.fill(*outline, visible=False)[0])
     for name, top, share in zip(names, tops[-1], shares[-1]):
         if name.startswith("Fate"):
-            ax.text(DAYS - 0.85, top - 0.5 * share, name, color=PAIRS[name].edge, va="center")
+            ax.text(DAYS - 0.78, top - 0.5 * share, name, color=LABELS[name], va="center")
     # Beside the bar of day 1, where the undecided cells take the most room.
     for name, height in (("Primed", 79.0), ("Cycling", 29.0)):
         ax.text(0.5, height, name, rotation=90, ha="center", va="center")
@@ -411,8 +441,7 @@ def draw_trend(ax: Axes, atlas: Atlas, decision: float, spots: dict[str, Point])
         mean = weight @ score[cells]
         spread = np.sqrt(weight @ score[cells] ** 2 - mean**2)
         mpp.plot_mean_sem(ax, grid, mean, spread, linestyle=style, **PAIRS[branch]._asdict())
-        color = "black" if len(fates) > 1 else PAIRS[branch].edge  # as on the map
-        ax.text(*spot, branch, color=color, va="center")
+        ax.text(*spot, branch, color=LABELS[branch], va="center")
     ax.axvline(decision, zorder=0, **mpp.REFERENCE_LINE)
     ax.plot(decision, 4.0, clip_on=False, **CIRCLE)
     ax.text(0.02, 3.1, f"{program} genes", va="center")
@@ -452,7 +481,7 @@ def draw_markers(ax: Axes, cax: Axes, atlas: Atlas) -> None:
     ax.set_axis_off()
     draw_tree(ax, left=-4.8, step=0.6)
     ax.text(-0.35, 8.5, "Expressing cells (%)", va="center")
-    for x, level in zip((6.5, 8.5, 10.5, 12.5), (25, 50, 75, 100)):
+    for x, level in zip((6.7, 9.1, 11.5, 13.9), (25, 50, 75, 100)):
         ax.scatter(x, 8.5, s=DOT_AREA * level, color=PURPLE.fill, **free)
         ax.text(x + 0.5, 8.5, str(level), va="center")
     add_colorbar(marks, cax, "", orientation="horizontal", ticks=range(0, 7, 2))
@@ -463,12 +492,12 @@ def main() -> None:
     """Build the atlas, draw the figure, check it and save it."""
     require_arial()
     plt.style.use(PERSONAL)
-    if problems := mpp.check_palette(PAIRS | {"Expression": PURPLE}, floors=FLOORS):
+    if problems := mpp.check_palette(PAIRS | {"Expression": PURPLE}):
         raise SystemExit("\n".join(problems))
     atlas = build_atlas()
     fig = plt.figure(figsize=FIGURE_SIZE)
     draw_map(mpp.add_axes_inches(fig, *MAP), atlas)
-    look: dict[str, Any] = {"c": atlas.latent[0], "vmin": 0.0, "vmax": 1.0}
+    look: dict[str, Any] = {"c": atlas.latent[0], "cmap": PSEUDOTIME, "vmin": 0.0, "vmax": 1.0}
     marks = draw_cells(mpp.add_axes_inches(fig, *INSET), atlas, INSET_SCALE, s=0.15, **look)
     bar = mpp.add_axes_inches(fig, *INSET_BAR)
     add_colorbar(marks, bar, "Pseudotime $s$", ticks=[0.0, 0.5, 1.0])

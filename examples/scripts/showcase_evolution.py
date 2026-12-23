@@ -26,7 +26,7 @@ from _common import PERSONAL, require_arial, save
 from matplotlib import pyplot as plt
 from matplotlib.axes import Axes
 from matplotlib.collections import LineCollection, PatchCollection
-from matplotlib.colors import Normalize
+from matplotlib.colors import LinearSegmentedColormap, Normalize
 from matplotlib.figure import Figure
 from matplotlib.font_manager import FontProperties
 from matplotlib.lines import Line2D
@@ -38,30 +38,22 @@ from numpy.typing import NDArray
 
 import mplplots as mpp
 
-# The style is applied on import, before the logo measures its letters below: they are the
-# style's own glyphs, and the font that draws them is the one its rcParams resolve.
-require_arial()
-plt.style.use(PERSONAL)
-
 # --- Colors ---------------------------------------------------------------------------------
-# Activity is the magnitude every panel shares, so it keeps viridis everywhere (C8). Two roles
-# carry the rest, each used as the palette means it (C2): the fill where the mark is an area,
-# the edge where it is a glyph or a thin line.
-PARENT = mpp.ColorPair(fill="#cccccc", edge="#7a7a7a")
-SUBSTITUTION = mpp.ColorPair(fill="#bfe3df", edge="#1f8a83")
-FRONTIER = mpp.ColorPair(fill="#efc6da", edge="#b8447a")  # rose keeps clear of viridis (C6)
+# The tree, median of each round and effect scatter share one scale that lightens with activity.
+ACTIVITY_MAP = LinearSegmentedColormap.from_list(
+    "activity", ["#7154a4", "#656bb3", "#5481bc", "#3f97a8"], N=64
+)
+PARENT = mpp.ColorPair(fill="#cfd3d9", edge="#6b6f78")
+SUBSTITUTION = mpp.ColorPair(fill="#a8dbcc", edge="#348e83")
+FRONTIER = mpp.ColorPair(fill="#f6c6d0", edge="#b85468")
 PALETTE = {"parent": PARENT, "substitution": SUBSTITUTION, "frontier": FRONTIER}
 if problems := mpp.check_palette(PALETTE):
     raise SystemExit("The palette breaks the palette rules:\n" + "\n".join(problems))
 
-ACTIVITY_MAP = "viridis"
-# A parent residue in the logo is a third member of the gray family (C4): pale enough to stay
-# apart from the teal letters in grayscale, solid enough to read. A residue too short to read is
-# paler still, so that the letters carry the panel. The matrix marks only the substituted
-# positions, in the middle of the teal family, so that a clade reads as a block of columns.
-UNCHANGED = mpp.lighten(PARENT.edge, 0.44)
-FAINT = mpp.lighten(UNCHANGED, 0.25)
-MATRIX = mpp.darken(SUBSTITUTION.fill, 0.3)
+# The teal matrix cells and the darker logo letters mark substitutions (C2). Parent letters
+# stay lighter in grayscale. The small blocks underneath them are lighter still (C4).
+UNCHANGED = mpp.lighten(PARENT.edge, 0.60)
+FAINT = mpp.lighten(UNCHANGED, 0.24)
 
 # --- Layout, in inches ----------------------------------------------------------------------
 FIG_WIDTH, FIG_HEIGHT = 7.00, 7.00
@@ -77,23 +69,24 @@ LOGO_WIDTH = 3.60  # the logo spans the tree and the matrix, the square scatter 
 
 # --- Marks ----------------------------------------------------------------------------------
 Marks = dict[str, Any]  # the keywords that give one kind of mark its look
-BRANCH_WIDTH = (2.1, 1.1)  # the tree's trunk and its last branches, at 58 tips in 3.45 in
+BRANCH_WIDTH = (2.5, 1.35)  # the tree's trunk and its last branches, at 58 tips in 3.45 in
 CURVE_WIDTH = 0.8  # the outline of a distribution
 DOTS = (0.0, (1.0, 2.0))  # the dotted leader from a tip to its row of the matrix
-LEADER: Marks = {"color": "#bdbdbd", "linewidth": 0.45, "linestyle": DOTS, "clip_on": False}
+LEADER: Marks = {"color": "#a6afbc", "linewidth": 0.5, "linestyle": DOTS, "clip_on": False}
 RULE: Marks = {"color": "#e5e5e5", "linewidth": 0.5}  # the column boundaries, between the marks
-CLOUD: Marks = {"s": 1.6, "linewidths": 0, "rasterized": True}  # 1440 variants per panel (L11)
-NODE_DOT = 3.5  # the dot of a variant carried forward, where the two clouds meet
-TIP: Marks = {"s": 2.5, "linewidths": 0, "zorder": 3, "clip_on": False}  # where a lineage ends
-RINGED: Marks = {"s": 20, "facecolor": "none", "linewidths": 0.9, "zorder": 5, "clip_on": False}
+CLOUD: Marks = {"s": 2.0, "linewidths": 0, "rasterized": True}  # 1440 variants per panel (L11)
+NODE_DOT = 5.0  # the dot of a variant carried forward, where the two clouds meet
+TIP: Marks = {"s": 7.0, "linewidths": 0, "zorder": 3, "clip_on": False}  # where a lineage ends
+RINGED: Marks = {"s": 25, "facecolor": "none", "linewidths": 0.9, "zorder": 5, "clip_on": False}
 # The emphasized series of a panel: the best of each round, and the front of the campaign (L4).
 TRACE: Marks = {"color": FRONTIER.edge, "linewidth": 1.2, "alpha": mpp.LINE_ALPHA, "zorder": 4}
 DASHED: Marks = {**TRACE, "linestyle": (0.0, (2.5, 2.0))}  # the front where nothing was assayed
 TEXT: Marks = {"color": PARENT.edge}  # a label on the data, in the quiet role of the palette
 LABEL: Marks = {  # a label with a leader that reaches both the text and the mark it names
     "textcoords": "data",
-    "arrowprops": {"arrowstyle": "-", "color": PARENT.edge, "linewidth": 0.5, "shrinkB": 3.5},
-    **TEXT,
+    "arrowprops": {"arrowstyle": "-", "color": FRONTIER.edge, "linewidth": 0.65, "shrinkB": 3.5},
+    "color": FRONTIER.edge,
+    "zorder": 0,  # the short leader passes behind the branch above the ring
 }
 FIT: Marks = {"color": PARENT.edge, "linewidth": 1.4, "alpha": mpp.LINE_ALPHA, "zorder": 3}  # L4
 KEY: Marks = {"loc": "lower left", "ncols": 2, "handlelength": 1.0}  # a key above a panel
@@ -102,11 +95,11 @@ KEY: Marks = {"loc": "lower left", "ncols": 2, "handlelength": 1.0}  # a key abo
 DOT_KEY: Marks = {"marker": "o", "linestyle": "none", "markeredgewidth": 0.0}
 FRONT_DOT: Marks = {"facecolor": FRONTIER.fill, "edgecolor": FRONTIER.edge, "linewidths": 0.5}
 EFFECT_DOT: Marks = {"s": 14, "linewidths": 0.3, "edgecolor": "white", "zorder": 2}  # 160 of them
-MARK = (0.82, 0.90)  # the width and the height of a substitution's mark, of its cell
+MARK = (0.82, 0.82)  # leave at least one pixel between rows at the gallery's 100 pixels per inch
 LOGO_SLOT = 0.86  # the widest a logo letter is drawn, of the 1.0 that a position gets
 LOGO_TOP = 3.0  # bits, the height of the logo panel's axis
 LOGO_FLOOR = 0.25  # bits; below it a residue is a pale block, not a letter one could read
-BEST_LABEL = (0.25, 2.3)  # round and row of the tree's one label, left of the upper clade
+BEST_LABEL = (8.5, -2.5)  # round and row of the label, between the color bar and the matrix
 
 # --- Model ----------------------------------------------------------------------------------
 ALPHABET = "ACDEFGHIKLMNPQRSTVWY"
@@ -132,8 +125,6 @@ SEED = 31
 # than it is tall, in position units against bits, and a letter keeps its shape in what it is
 # drawn at, so its width is read against that shape.
 LOGO_SHAPE = (LOGO_WIDTH / (N_POSITIONS + 0.2)) / (LOW_HEIGHT / LOGO_TOP)
-FONT = FontProperties(family=["sans-serif"])
-GLYPHS = {c: TextPath((0.0, 0.0), c, size=1.0, prop=FONT) for c in ALPHABET}
 
 
 @dataclass(frozen=True)
@@ -353,7 +344,7 @@ def logo_heights(seqs: NDArray[np.int_]) -> NDArray[np.float64]:
     return frequency * np.clip(np.log2(N_LETTERS) - entropy - correction, 0.0, None)[:, None]
 
 
-def letter_patch(letter: str, center: float, bottom: float, height: float) -> PathPatch:
+def letter_patch(glyph: TextPath, center: float, bottom: float, height: float) -> PathPatch:
     """Return one letter of a logo as the font's outline, scaled to its information.
 
     The letter stands as many bits tall as its residue carries, so its height alone is the
@@ -362,7 +353,7 @@ def letter_patch(letter: str, center: float, bottom: float, height: float) -> Pa
     one keeps its shape instead of flattening, and a narrow glyph keeps the stroke of its
     neighbors instead of spreading into a block.
     """
-    box = GLYPHS[letter].get_extents()
+    box = glyph.get_extents()
     across = min(height * (box.width / box.height) / LOGO_SHAPE, LOGO_SLOT)
     scale = (
         Affine2D()
@@ -370,7 +361,8 @@ def letter_patch(letter: str, center: float, bottom: float, height: float) -> Pa
         .scale(across / box.width, height / box.height)
         .translate(center - 0.5 * across, bottom)
     )
-    return PathPatch(scale.transform_path(GLYPHS[letter]), linewidth=0.0)
+    # A hairline separates stacked letters without changing their paths or shifting the stack.
+    return PathPatch(scale.transform_path(glyph), edgecolor="white", linewidth=0.3)
 
 
 def pareto_front(cost: NDArray[np.float64], gain: NDArray[np.float64]) -> NDArray[np.int_]:
@@ -427,20 +419,18 @@ def draw_tree(
     ax.set_xlabel("Round")
     ax.yaxis.set_visible(False)
     ax.spines["left"].set_visible(False)
-    # The one label of the panel stands in the clear field left of the upper clade, where only
-    # its leader crosses a branch.
-    ax.annotate("Best variant", champion_at, BEST_LABEL, ha="left", va="center", **LABEL)
+    ax.annotate("Best variant", champion_at, BEST_LABEL, ha="center", va="center", **LABEL)
 
 
 def draw_matrix(ax: Axes, parent: NDArray[np.int_], seqs: NDArray[np.int_]) -> None:
     """Draw the substitutions of every tip, on the rows of the tree beside it.
 
-    The mark is inset in its cell across but nearly fills it down, so that a clade, whose tips
-    carry the same substitutions, reads as a block of columns while the positions stay apart.
+    Each cell is about twice as wide as it is tall. Insetting the mark by the same fraction
+    along both axes keeps rows distinct and leaves wider gaps between positions.
     """
     row, place = np.nonzero(seqs != parent)
     marks = [Rectangle((x - 0.5 * MARK[0], y - 0.5 * MARK[1]), *MARK) for y, x in zip(row, place)]
-    ax.add_collection(PatchCollection(marks, facecolor=MATRIX, linewidth=0.0))
+    ax.add_collection(PatchCollection(marks, facecolor=SUBSTITUTION.fill, linewidth=0.0))
     ax.vlines(np.arange(N_POSITIONS - 1) + 0.5, -0.5, len(seqs) - 0.5, **RULE)
     ax.set(xlim=(-0.5, N_POSITIONS - 0.5), ylim=(len(seqs) - 0.5, -0.5))  # the cells, exactly
     ax.spines["left"].set_visible(False)  # a strip panel keeps its bottom spine alone (L1)
@@ -467,7 +457,7 @@ def draw_keys(fig: Figure, strip_ax: Axes, rounds_ax: Axes, norm: Normalize) -> 
     bar_ax.set_title("Activity (log$_{10}$ fold over parent)", pad=3)
     cell_keys = [  # the two cells of the matrix, outlined alike so the empty one has a shape
         Rectangle((0, 0), 1, 1, facecolor=tone, edgecolor=UNCHANGED, linewidth=0.5)
-        for tone in (MATRIX, "white")
+        for tone in (SUBSTITUTION.fill, "white")
     ]
     dot_keys = [  # the dots of both right-hand panels, in their color and at their size
         Line2D([], [], markerfacecolor=tone, markersize=np.sqrt(size), **DOT_KEY)
@@ -492,7 +482,7 @@ def draw_rounds(ax: Axes, run: Campaign, norm: Normalize) -> None:
         lowest, highest = values.min(), values.max()
         place = np.r_[lowest, np.clip(centers[inside], lowest, highest), highest]
         width = np.r_[0.0, 0.42 * counts[inside] / counts.max(), 0.0]
-        color = plt.get_cmap(ACTIVITY_MAP)(norm(np.median(values)))
+        color = ACTIVITY_MAP(norm(np.median(values)))
         ax.fill_betweenx(place, step, step + width, facecolor=color, alpha=0.85, linewidth=0.0)
         ax.plot(step + width, place, color=mpp.darken(color, 0.3), linewidth=CURVE_WIDTH)
         jitter = jitter_rng.uniform(step - 0.40, step - 0.08, values.size)
@@ -526,7 +516,7 @@ def draw_trade(ax: Axes, run: Campaign) -> None:
     # span cannot dim the dots in it and the label clears both reference lines and the front.
     ax.axvspan(DDG_CUTOFF, DDG_LIMITS[1], 0.0, 0.04, facecolor=PARENT.fill, linewidth=0.0)
     ax.text(DDG_LIMITS[1], -0.70, "Above the cutoff", ha="right", va="bottom", **TEXT)
-    ax.text(-3.8, 3.95, "Front", ha="left", va="top", color=FRONTIER.edge)
+    ax.text(-3.8, 3.95, "Pareto front", ha="left", va="top", color=FRONTIER.edge)
     ax.text(DDG_LIMITS[0] + 0.1, 0.1, "Parent", ha="left", va="bottom", **TEXT)
     mpp.auto_ticks(ax, left=DDG_LIMITS[0], right=DDG_LIMITS[1])
     ax.set_xlabel("Folding cost \u0394\u0394$G$ (kcal mol$^{-1}$)")
@@ -534,13 +524,15 @@ def draw_trade(ax: Axes, run: Campaign) -> None:
 
 def draw_logo(ax: Axes, parent: NDArray[np.int_], heights: NDArray[np.float64]) -> None:
     """Draw the final library as a sequence logo, each letter scaled to its information."""
+    font = FontProperties(family=["sans-serif"])
+    glyphs = [TextPath((0.0, 0.0), c, size=1.0, prop=font) for c in ALPHABET]
     for position in range(N_POSITIONS):
         bottom = 0.0
         for letter in np.argsort(heights[position]):
             height = float(heights[position][letter])
             patch: Patch
             if height >= LOGO_FLOOR:
-                patch = letter_patch(ALPHABET[letter], position + 1.0, bottom, height)
+                patch = letter_patch(glyphs[letter], position + 1.0, bottom, height)
                 patch.set_facecolor(UNCHANGED if letter == parent[position] else SUBSTITUTION.edge)
             else:  # too short to read as a letter: a pale block the width of its slot, which
                 # keeps the stack its full height and leaves the letters to carry the panel
@@ -602,6 +594,8 @@ def draw(landscape: Landscape, run: Campaign, effects: Effects) -> Figure:
 
 def main() -> None:
     """Simulate the campaign, check what the panels claim of it, and draw and save the figure."""
+    require_arial()
+    plt.style.use(PERSONAL)
     rng = np.random.default_rng(SEED)
     landscape = build_landscape(rng)
     run = run_campaign(rng, landscape)

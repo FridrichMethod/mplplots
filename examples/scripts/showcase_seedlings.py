@@ -44,12 +44,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 from _common import PRISM, require_arial, save
 from matplotlib.axes import Axes
-from matplotlib.colors import to_rgb
 from matplotlib.lines import Line2D
 from numpy.typing import ArrayLike, NDArray
 
 import mplplots as mpp
-from mplplots.palettes import BLUES, GREENS, ORANGES
 
 type Floats = NDArray[np.float64]
 
@@ -71,21 +69,22 @@ FINAL_AREA = np.array([[14.0], [21.0], [27.0]])  # of the leaves in cm^2, with a
 GROWTH_RATE = np.array([[0.17], [0.19], [0.21]])  # per day
 MIDPOINT = np.array([[20.0], [18.0], [17.0]])  # the day of the fastest growth
 
-# One color per treatment in every panel, darker for less light. Their CIE lightness L* is 31, 47
-# and 64, so they differ in grayscale too, and each treatment has its own symbol. The columns of
-# the fractions are pale and differ little in gray: there the plants carry color and symbol.
-COLORS = (mpp.darken(BLUES[7], 0.25), GREENS[7], ORANGES[4])
+# Both the symbols and the columns get lighter with more growth light, even in grayscale.
+PALETTE = (
+    mpp.ColorPair(fill="#b8d2f7", edge="#3b7eb8"),
+    mpp.ColorPair(fill="#bfe6cb", edge="#3f9164"),
+    mpp.ColorPair(fill="#fde9d2", edge="#c4782e"),
+)
 # A white edge keeps overlapping symbols apart; the colored part is as large as the style's symbol.
 HALO: dict[str, Any] = {"markersize": 6.48, "markeredgecolor": "white", "linestyle": "none"}
 # Where the three coincide, the triangle lies on top, the circle shows beside it and the corners of
 # the square behind both. All lie above the axis lines, so a symbol on an axis stays whole.
 MARKS: list[dict[str, Any]] = [
-    {"color": color, "marker": marker, "zorder": zorder, **HALO}
-    for color, marker, zorder in zip(COLORS, ("o", "s", "^"), (3.2, 3.0, 3.4))
+    {"color": pair.edge, "marker": marker, "zorder": zorder, **HALO}
+    for pair, marker, zorder in zip(PALETTE, ("o", "s", "^"), (3.2, 3.0, 3.4))
 ]
-# A plant on a column is a smaller symbol, and the column keeps this share of the color.
+# A plant on a column is a smaller symbol.
 SMALL: dict[str, Any] = {"markersize": 4.4, "markeredgewidth": 0.5}
-PALE = 0.3
 ZERO_LINE: dict[str, Any] = {**mpp.REFERENCE_LINE, "linewidth": 0.72}  # this style's thin line
 
 # Layout in inches, as left, bottom, width and height. The large panel and the two panels below it
@@ -95,7 +94,7 @@ MAIN, GROWTH = (0.7, 3.4, 3.75, 3.4), (5.3, 3.4, 1.45, 1.9)
 TRAIT, ORGAN, SCALING = (0.7, 0.7, 1.15, 1.9), (2.7, 0.7, 1.75, 1.9), (5.3, 0.7, 1.45, 1.9)
 INSET = (2.0, 3.8, 2.25, 0.8)  # in the large panel, below the curve of low light
 ZOOM = (0.0, 250.0, -4.0, 8.0)  # the range that the inset enlarges: left, right, bottom, top
-SHADE = "0.92"  # behind that range in the large panel and behind the inset
+SHADE = "#f1f3f5"  # behind the shaded range in the large panel
 NUDGE = 10.0  # the inset moves low and high light this far sideways, in the unit of the flux
 LEGEND = (4.85, 6.8)  # its upper-left corner, 0.4 in right of the large panel, as in Prism
 NOTE = (5.25, 5.9)  # the upper-left corner of the lines below the legend, under its labels
@@ -293,7 +292,7 @@ def draw_light_response(
     # All four limits are passed, so the ticks do not have to wait for the data.
     mpp.auto_ticks(ax, left=0.0, right=2000.0, bottom=-5.0, top=25.0)
     left, right, bottom, top = ZOOM
-    inset.set(xlim=(left, right), ylim=(bottom, top), facecolor=SHADE)
+    inset.set(xlim=(left, right), ylim=(bottom, top))
     inset.spines["left"].set_position(("outward", 14.4))  # 0.2 in: room for the moved symbols
     ax.fill_between([left, right], bottom, top, color=SHADE, linewidth=0.0, zorder=0)
     grid, near, symbols = np.linspace(0.0, FLUX[-1], 1001), right > FLUX, []
@@ -353,8 +352,7 @@ def draw_fractions(ax: Axes, shares: Floats) -> None:
     for index, (plants, mark) in enumerate(zip(shares, MARKS)):
         x = np.arange(len(ORGANS)) + (index - 1) * width
         mean, half = mean_ci(plants)
-        pale = tuple(1.0 - PALE * (1.0 - np.array(to_rgb(mark["color"]))))
-        ax.bar(x, mean, width, color=pale, edgecolor="black")
+        ax.bar(x, mean, width, color=PALETTE[index].fill, edgecolor="black")
         for column, organ in zip(x, plants.T):
             sideways = swarm(organ * per_y, SMALL_ROOM, inside) / per_x
             ax.plot(column + sideways, organ, **{**mark, **SMALL})
@@ -389,6 +387,8 @@ def main() -> None:
     """Simulate the experiment, fit it, draw the figure and save it."""
     require_arial(bold=True)
     plt.style.use(PRISM)
+    if problems := mpp.check_palette(dict(zip(SHORT, PALETTE, strict=True))):
+        raise SystemExit("The palette breaks the palette rules:\n" + "\n".join(problems))
     plants = simulate()
     curves, capacity = fit_light_responses(plants.assimilation)
 
@@ -400,7 +400,13 @@ def main() -> None:
     draw_leaf_mass(trait, plants.leaf_mass)
     draw_fractions(organ, plants.shares)
     draw_scaling(scaling, plants.nitrogen, capacity)
-    mpp.legend_inches(large, *LEGEND, handles=symbols, labels=TREATMENTS)  # for all five panels
+    # Each key shows a mean symbol on its fitted line. Darken the text for contrast on white.
+    colors = [mpp.darken(pair.edge, 0.12) for pair in PALETTE]
+    legend = mpp.legend_inches(
+        large, *LEGEND, handles=symbols, labels=TREATMENTS, labelcolor=colors
+    )
+    for key in legend.get_lines():
+        key.set_linestyle("-")
     note = f"Mean and 95% CI,\n$n = {PLANTS}$ plants"  # the measure of every bar in the figure
     fig.text(NOTE[0] / FIGURE[0], NOTE[1] / FIGURE[1], note, va="top", linespacing=1.35)
     mpp.assert_figure(fig, style="GraphPadPrism", warnings_as_errors=True)

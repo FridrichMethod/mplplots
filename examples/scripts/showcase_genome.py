@@ -20,7 +20,7 @@ from typing import Any
 
 import matplotlib.pyplot as plt
 import numpy as np
-from _common import PERSONAL, require_arial, save
+from _common import BLUE, CORAL, PERSONAL, TEAL, require_arial, save
 from matplotlib.axes import Axes
 from matplotlib.cm import ScalarMappable
 from matplotlib.collections import PolyCollection
@@ -37,25 +37,19 @@ type Floats = NDArray[np.float64]
 type Ints = NDArray[np.int64]
 type Doses = NDArray[np.int8]
 
-require_arial()
-plt.style.use(PERSONAL)
-
-GRAY = mpp.ColorPair(fill="#cccccc", edge="#7a7a7a")  # markers and genes without an association
-CORAL = mpp.ColorPair(fill="#f4c9bd", edge="#c8553d")  # the top locus
-BLUE = mpp.ColorPair(fill="#c3d9ec", edge="#2f6fa8")  # the second hub
-TEAL = mpp.ColorPair(fill="#bfe3df", edge="#1f8a83")  # open chromatin
-MINOR = mpp.ColorPair(fill=GRAY.fill, edge="#404040")  # the other loci, and all loci together
+GRAY = mpp.ColorPair(fill="#d6dade", edge="#818890")  # markers and genes without an association
+MINOR = mpp.ColorPair(fill=GRAY.fill, edge="#505962")  # the other loci, and all loci together
 PALETTE = {"rest": GRAY, "top": CORAL, "second": BLUE, "open": TEAL, "minor": MINOR}
 if problems := mpp.check_palette(PALETTE):
     raise SystemExit("The palette breaks the palette rules:\n" + "\n".join(problems))
 # By locus, from the strongest; the last entry, at index -1, is for markers without a locus.
 LOCUS_COLORS = np.array([CORAL.edge, BLUE.edge, *[MINOR.edge] * 7, GRAY.edge])
-# The dark end is 60% of the teal on white: this ring stays behind the scan and the chords.
-OPEN_MAP = LinearSegmentedColormap.from_list("open", ["#ffffff", TEAL.fill, "#79b9b5"])
+OPEN_MAP = LinearSegmentedColormap.from_list("open", ["white", TEAL.fill, "#68b6ac"])
 # Five steps of linkage; the coral end is the lead marker of the top locus itself (C8).
-STEPS = [mpp.lighten(CORAL.edge, by) for by in (0.45, 0.2, 0.0)]
-LINKAGE_MAP = ListedColormap([GRAY.fill, CORAL.fill, *STEPS])
-BAND_SHADES = np.array(["#5a5a5a", "#9a9a9a", "#d5d5d5", "#ffffff"])  # gene-poor to gene-rich
+STEPS = LinearSegmentedColormap.from_list("linkage", [CORAL.fill, CORAL.edge], N=4)
+LINKAGE_MAP = ListedColormap([GRAY.fill, *STEPS(range(4))])
+DARK_GRAY, LIGHT_GRAY = mpp.darken(GRAY.edge, 0.25), mpp.lighten(GRAY.edge)
+BAND_SHADES = np.array([DARK_GRAY, LIGHT_GRAY, GRAY.fill, "white"])  # gene-poor to gene-rich
 
 # The genome and the cohorts.
 CHROMOSOME_MB = np.array([112, 102, 94, 88, 82, 76, 72, 68, 62, 56, 50, 46], dtype=float)
@@ -83,7 +77,7 @@ EFFECTS, SCORE = (5.35, 2.4, 1.15, 1.95), (5.35, 0.4, 1.5, 1.45)
 OPEN_BAR, LINKAGE_BAR = (0.2, 2.45, 0.7, 0.1), (0.7, 1.5, 0.7, 0.1)
 # Radii of the rings, in inches from the center of the circle.
 SCAN = (1.80, 2.45)  # from 0 to 30 of -log10 p
-NAMES = 1.67
+NAMES = (1.61, 1.75)  # the chromosome numbers, clear of the 20 Mb ticks above
 IDEOGRAM = (1.50, 1.60)
 CHROMATIN = (1.27, 1.47)
 DENSITY = (1.04, 1.23)  # from 0 to 50 genes per bin
@@ -297,14 +291,17 @@ def draw_genome(ax: Axes, study: Study) -> None:
     """Draw the chromosomes with 20 Mb ticks, their annotation by bin, and the radial scales."""
     ends = CHROMOSOME_START + CHROMOSOME_MB - 1e-9
     foot = SCAN[0] - 1 / 72  # the axis line, clear of the lowest dots of the scan
+    blocks = sectors(angle(CHROMOSOME_START), angle(ends), *NAMES)
+    shades = ["#eef5fa", "#d7e8f5"]  # alternate, as in the scan
+    ax.add_collection(PolyCollection(blocks, facecolors=shades, edgecolors="none"))
     for number, (start, end) in enumerate(zip(CHROMOSOME_START, ends), start=1):
         ax.plot(*around(np.linspace(angle(start), angle(end), 100), foot), **THIN)
         marks = angle(np.arange(start, end, 20.0))
         ax.plot(*around(marks, [[foot], [foot - 1.5 / 72]]), color="black", linewidth=0.6)
-        x, y = around(angle((start + end) / 2.0), NAMES)
+        x, y = around(angle((start + end) / 2.0), sum(NAMES) / 2.0)
         ax.text(x, y, str(number), **MIDDLE)
     frame = sectors(angle(CHROMOSOME_START), angle(ends), *IDEOGRAM)
-    ax.add_collection(PolyCollection(frame, facecolors="none", edgecolors="0.3", zorder=3))
+    ax.add_collection(PolyCollection(frame, facecolors="none", edgecolors=MINOR.edge, zorder=3))
 
     # Neighbors share an edge, so antialiasing would only show the page between them.
     seamless: dict[str, Any] = {"edgecolors": "face", "linewidths": 0.3, "antialiaseds": False}
@@ -327,7 +324,7 @@ def draw_genome(ax: Axes, study: Study) -> None:
             ax.plot([x, x - 3.5 / 72], [y, y], **THIN)
             ax.text(x - 0.07, y, str(value), ha="right", va="center")
     ax.text(0.0, sum(SCAN) / 2.0, SCAN_LABEL, **MIDDLE)
-    ax.text(0.0, NAMES, "Chr.", **MIDDLE)
+    ax.text(0.0, sum(NAMES) / 2.0, "Chr.", **MIDDLE)
     ax.text(0.0, sum(CHROMATIN) / 2.0, "Chromatin", **MIDDLE)
     ax.text(-0.1, sum(DENSITY) / 2.0, "Genes", **MIDDLE)
 
@@ -337,17 +334,17 @@ def draw_scan(ax: Axes, study: Study, scan: Scan) -> None:
     theta, hits = angle(study.place), scan.locus >= 0
     radius = np.interp(scan.strength, (0.0, 30.0), SCAN)
     odd = np.searchsorted(CHROMOSOME_START, study.place) % 2 == 1
-    shades = np.where(hits, LOCUS_COLORS[scan.locus], np.where(odd, "#c8c8c8", "#a6a6a6"))
+    shades = np.where(hits, LOCUS_COLORS[scan.locus], np.where(odd, GRAY.fill, LIGHT_GRAY))
     order = np.argsort(hits, stable=True)  # the significant markers on top
     look: dict[str, Any] = {"c": shades[order], "linewidths": 0, "zorder": 2, "rasterized": True}
     x, y = around(theta[order], radius[order])
-    ax.scatter(x, y, s=np.where(hits, 3.0, 0.7)[order], **look)
+    ax.scatter(x, y, s=np.where(hits, 4.0, 0.7)[order], **look)
     arc = np.linspace(angle(0.0), angle(GENOME_MB - 1e-9), 600)
     level = np.interp(scan.threshold, (0.0, 30.0), SCAN)
     ax.plot(*around(arc, level), zorder=1, **mpp.REFERENCE_LINE)
     for locus, lead in enumerate(scan.leads):
         # Each label stands beyond its peak, but L1 beside it, clear of the zoom.
-        turn, rise = (0.0, 0.11) if locus else (0.055, -0.1)
+        turn, rise = (0.0, 0.13) if locus else (0.055, -0.1)
         x, y = around(theta[lead] + turn, radius[lead] + rise)
         ax.text(x, y, f"L{locus + 1}", color=LOCUS_COLORS[locus], **MIDDLE)
 
@@ -357,7 +354,13 @@ def draw_scan(ax: Axes, study: Study, scan: Scan) -> None:
     t = np.linspace(-2.2, 1.0, 200)
     flare = t.clip(0.0) ** 2 * (3.0 - 2.0 * t)
     west, east = first + (left - first) * flare, last + (left + REGION[2] - last) * flare
-    look = {"color": CORAL.fill, "alpha": 0.45, "linewidth": 0, "zorder": 0, "clip_on": False}
+    look = {
+        "color": CORAL.fill,
+        "alpha": mpp.BAND_ALPHA,
+        "linewidth": 0,
+        "zorder": 0,
+        "clip_on": False,
+    }
     ax.fill_betweenx(np.linspace(top, low, t.size), west, east, **look)
 
 
@@ -365,7 +368,9 @@ def draw_chords(ax: Axes, study: Study, scan: Scan) -> None:
     """Draw a chord from each locus to each of its genes, the top locus last."""
     for locus in range(scan.leads.size)[::-1]:
         hub, color = angle(study.place[scan.leads[locus]]), LOCUS_COLORS[locus]
-        line = {"edgecolor": color, "linewidth": 0.6, "alpha": 0.4 if locus < 2 else 0.3}
+        # Opaque pastel strokes keep dense crossings as light as a single chord.
+        tone = mpp.lighten(color, 0.29) if locus < 2 else GRAY.fill
+        line = {"edgecolor": tone, "linewidth": 0.7}
         genes = study.genes[scan.links[scan.links[:, 0] == locus, 1]]
         turns = np.sort((angle(genes) - hub) % (2.0 * math.pi))
         # The chords leave side by side, in the order of their genes, so that they do not cross.
@@ -460,6 +465,8 @@ def draw_effects(fig: Figure, scan: Scan) -> None:
     ax.text(1.3, -0.93, "Targets", **column)
     ax.xaxis.set_major_locator(MultipleLocator(0.2))
     ax.set_yticks(rows, [f"L{row + 1}" for row in rows])
+    for label, color in zip(ax.get_yticklabels(), colors):
+        label.set_color(color)
     ax.yaxis.set_minor_locator(NullLocator())
     ax.set(xlabel="Effect per allele (SD)", xlim=(-0.4, 0.4), ylim=(rows.size - 0.5, -0.5))
     mpp.legend_inches(ax, 5.25, 4.7)
@@ -488,6 +495,8 @@ def draw_score(fig: Figure, study: Study, scan: Scan) -> None:
 
 def main() -> None:
     """Simulate the study, analyze it, and draw, check and save the figure."""
+    require_arial()
+    plt.style.use(PERSONAL)
     # With this seed the scan finds all nine loci, and the strongest one lies inside WINDOW.
     rng = np.random.default_rng(36)
     study = simulate_study(rng)
