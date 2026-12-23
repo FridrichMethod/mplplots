@@ -54,8 +54,9 @@ Do not commit or push if either fails. Fix issues first.
 
 ## Documentation
 
-- `README.md` is a short introduction that leads with the gallery: the banner, four showcase
-  figures, installation, a quick start, and a table of the features whose cells link to `docs/`.
+- `README.md` showcases only Personal. It leads with the banner and four Personal figures,
+  followed by installation, a quick start and a feature table linking to `docs/`. Keep
+  GraphPadPrism examples and comparisons in the reference documentation.
   Details belong in `docs/`, and the README links to them. The reference documentation lives in
   `docs/`, one page per topic, indexed in both `docs/README.md` and the Documentation table of
   `README.md`, so a new or renamed page goes into both. A change to the API or a style updates
@@ -88,13 +89,11 @@ Do not commit or push if either fails. Fix issues first.
 - `mplplots.use` and `mplplots.context` first return every key that any packaged style sets to
   Matplotlib's default, then apply the style, so switching styles in a session gives the style
   alone. `tests/test_styles.py` checks every pair of packaged styles.
-- The style table and each style's "What the style changes" table live in `docs/styles.md`;
-  `README.md` keeps only a short summary of the styles.
+- The style table and each style's "What the style changes" table live in `docs/styles.md`.
+  The README introduces Personal and links to the full style reference.
 - Adding a style takes: the file; a row in the style table of `docs/styles.md` with its own "What
-  the style changes" table; a paragraph under "Minor ticks of the styles" in `docs/ticks.md`; its
-  name in `README.md` (the style count in the tagline, the "Two styles" cell of the feature table,
-  and the Styles row of the Documentation table); one image in `docs/gallery.md`; and assertions in
-  `tests/test_styles.py`.
+  the style changes" table; a paragraph under "Minor ticks of the styles" in `docs/ticks.md`;
+  one image in `docs/gallery.md`; and assertions in `tests/test_styles.py`.
 - A change to a style goes together with its "What the style changes" table in `docs/styles.md`
   and its assertions in `tests/test_styles.py`. `check_figure` reads its expected values from the
   style file, so the checker follows the change.

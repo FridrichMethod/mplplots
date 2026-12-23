@@ -94,6 +94,17 @@ def test_style_guide_examples_run_in_order(tmp_path: Path, monkeypatch: pytest.M
     run_documented_examples("references/style-guide.md", {"plt": plt, "np": np, "mpp": mpp})
 
 
+def test_readme_quick_start(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    readme = Path(__file__).resolve().parents[1] / "README.md"
+    for block in PYTHON_BLOCK.findall(readme.read_text(encoding="utf-8")):
+        exec(compile(block, str(readme), "exec"), {})
+    figures = tmp_path / "figures"
+    assert plt.imread(figures / "signal.png").shape[:2] == (1200, 1980)
+    for name in ("signal.pdf", "signal.svg", "signal_caption.txt"):
+        assert (figures / name).stat().st_size > 0
+
+
 def test_skill_example_stands_alone_and_saves_at_single_column_width(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

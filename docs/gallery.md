@@ -1,195 +1,403 @@
 # Gallery
 
-The scripts in [`examples/scripts/`](../examples/scripts/) generate the figures in the README
-and documentation. Each showcase has its own script. Three demos draw the other plots, and
-`readme_banner.py` assembles the showcase images on one canvas.
+[Compare styles](#style-comparison) &middot;
+[Personal](#personal-style) &middot; [GraphPadPrism](#graphpadprism-style) &middot;
+[Palettes](#palettes) &middot; [Run the examples](#regenerating-the-images)
 
 ## Showcase
 
-Figures at the size and density of a main figure in a journal: 7 in wide, one dominant panel and the
-panels that support it, laid out with the helpers of [Layout in inches](layout.md) and checked with
-[`assert_figure`](checking.md). They are drawn in the Personal style, except the last, which is in
-the GraphPadPrism style. Each comes from its own script, `examples/scripts/showcase_<name>.py`. No figure
-shows a measurement: the data are computed from a model or simulated from a seeded generator in the
-script, and each caption says which.
+Ten figures in the Personal style, each 7 inches wide. The scripts use
+[shared color pairs](../examples/scripts/_common.py) for lines and fills and choose a separate scale
+for each heat map. [Run a script](#regenerating-the-images) to compute or simulate the data,
+draw the panels and check the result with [`assert_figure`](checking.md).
 
-<table>
-  <tr>
-    <td><img src="../examples/assets/showcase_graphene.svg" alt="Graphene in the tight-binding model: shaded conduction and valence bands that touch at the Dirac points above a hexagonal Brillouin zone, energy contours with pseudospin arrows around one Dirac point, a fan of Landau levels, and a bottom row with the band structure, the density of states and a Hofstadter butterfly colored by Hall conductance" width="700"></td>
-  </tr>
-  <tr>
-    <td>Graphene, computed from the tight-binding model: the two bands over the Brillouin zone, contours and pseudospin around a Dirac point, and the bands, the density of states and the spectrum in a magnetic field on one energy axis, with each gap colored by its Hall conductance. Script: <a href="../examples/scripts/showcase_graphene.py"><code>showcase_graphene.py</code></a>.</td>
-  </tr>
-  <tr>
-    <td><img src="../examples/assets/showcase_contacts.svg" alt="A ribbon drawing of a synthetic two-domain protein colored by mean C-alpha lDDT in front of gray traces of 16 simulated predictions, above a scatter of the long-range contacts each prediction keeps against the RMSD of Domain 2, beside contact arcs, a split contact map, an aligned-error map and an lDDT track on one residue axis" width="700"></td>
-  </tr>
-  <tr>
-    <td>Sixteen simulated predictions of a synthetic two-domain protein: the reference fold, colored by its mean C-alpha lDDT, in front of the predicted Domain 2, beside the long-range contacts, the contact map, the aligned error and the lDDT on one residue axis. The scatter gives the share of the reference's long-range contacts that each prediction keeps (recall), between the domains and elsewhere, against the RMSD of its Domain 2. Its seed was chosen: over 16 seeds, the rank correlation between the domains runs from -0.05 to -0.81, and it is -0.53 here. Script: <a href="../examples/scripts/showcase_contacts.py"><code>showcase_contacts.py</code></a>.</td>
-  </tr>
-  <tr>
-    <td><img src="../examples/assets/showcase_genome.svg" alt="Circular genome plot with rings for association, chromosome bands, open chromatin and gene density around chords from two hub loci, a zoomed association panel above a gene track, and three panels with p value quantiles, the effects of nine loci in two cohorts, and observed against predicted trait" width="700"></td>
-  </tr>
-  <tr>
-    <td>A simulated genome scan of 60,000 markers in 3,000 people, with a seed under which it finds all nine simulated loci: association, chromosome bands, open chromatin, gene density and regulatory chords around the circle, with the top locus enlarged above its genes. On the right, the p value quantiles against the envelope of 400 permuted scans, the effects of nine loci in two cohorts with 95% confidence intervals, and the observed trait by decile of a score built from the discovery effects. Script: <a href="../examples/scripts/showcase_genome.py"><code>showcase_genome.py</code></a>.</td>
-  </tr>
-  <tr>
-    <td><img src="../examples/assets/showcase_patterns.svg" alt="Phase diagram of the Gray-Scott model over kill rate and feed rate, filled with its own simulated holes, stripes, spots and waves under three stability curves, beside close-ups of a labyrinth, spots and self-replicating spots, above a space-time plot of a replicating pulse and three power spectra" width="700"></td>
-  </tr>
-  <tr>
-    <td>Gray-Scott reaction-diffusion patterns, all simulated: one domain whose kill and feed rates vary slowly in space, under its computed stability curves, with corners of three periodic simulations, a pulse that replicates in one dimension, and the power spectra of the three fields. The map is a snapshot whose waves and replicating spots never settle, and a finer grid changes the printed wavelengths by up to 3%. Script: <a href="../examples/scripts/showcase_patterns.py"><code>showcase_patterns.py</code></a>.</td>
-  </tr>
-  <tr>
-    <td><img src="../examples/assets/showcase_cells.svg" alt="Simulated single-cell atlas: an embedding in which a ring of cycling cells leads through two decisions to four colored fates, an alluvial chart of cell states over seven days, three gene programs along pseudotime, and a dot plot of marker genes beside the lineage tree" width="700"></td>
-  </tr>
-  <tr>
-    <td>A single-cell differentiation simulated from one generative model, under a chosen seed: the embedding of 17,500 cells with the flow of the model and its decisions, the states of the same cells from day 0 to 6, three gene programs along pseudotime (mean, bands of 1 SD across cells), and the marker genes of each state beside the lineage tree. Script: <a href="../examples/scripts/showcase_cells.py"><code>showcase_cells.py</code></a>.</td>
-  </tr>
-  <tr>
-    <td><img src="../examples/assets/showcase_landscape.svg" alt="Contour map of a free-energy landscape with three basins joined by a color-graded minimum free-energy path and two thin transition paths, framed by free-energy profiles along both axes, with an inset of the energy along the path, a time trace of one walker and bars of state occupancy" width="700"></td>
-  </tr>
-  <tr>
-    <td>The free-energy landscape of the Mueller-Brown potential with its minimum free-energy path and two simulated transition paths, picked as examples, framed by the profiles along <i>x</i>, along <i>y</i> and along the path, above one walker over time, picked for its many transitions, and the occupancy of the three states. Curves and bars are computed exactly; the dots are means over 40 simulated Langevin walkers with 95% t intervals. Script: <a href="../examples/scripts/showcase_landscape.py"><code>showcase_landscape.py</code></a>.</td>
-  </tr>
-  <tr>
-    <td><img src="../examples/assets/showcase_spectra.svg" alt="A heat map of simulated transient absorption over pump-probe delay and probe wavelength with colored carets where it is cut, kinetic traces below it and spectra at three delays beside it with global-fit lines, a kinetic scheme from A to B to C to the ground state, and a bottom row with true and fitted species spectra, three fitted time constants with their errors, and the singular values of the data and of the residual" width="700"></td>
-  </tr>
-  <tr>
-    <td>Transient absorption simulated from a sequential model, A to B to C to the ground state with time constants of 0.8, 30 and 1200 ps, Gaussian bands, a 0.15 ps instrument response and seeded Gaussian noise (seed 0, the first tried), with its global fit: the map is cut at the carets, for each species at the delay of its largest fitted population and at the maximum of its fitted spectrum; dots are simulated data, lines the fit. Below, the fitted spectra over the true ones, the fitted time constants (bars and &plusmn; are 95% confidence intervals), and the singular values of the data and of the residual: three components stand above the noise, and the fit leaves none. The fit assumes that the time constants increase along the chain: every order of the same three fits the data equally well, each with other spectra. Script: <a href="../examples/scripts/showcase_spectra.py"><code>showcase_spectra.py</code></a>.</td>
-  </tr>
-  <tr>
-    <td><img src="../examples/assets/showcase_neurons.svg" alt="Spike raster of 150 simulated neurons sorted by preferred direction above the population rate and the decoded reach directions, beside eight spiral trajectories in the plane of two principal components, polar tuning curves of three neurons inside a color wheel, and ridge plots of their rates" width="700"></td>
-  </tr>
-  <tr>
-    <td>Simulated spikes of 150 neurons around a reach: one trial over the mean rates, the population rate and the direction decoded from 96 held-out trials, beside the mean trajectories of eight reaches on the two leading principal components (PC 1 horizontal) of what differs between the reaches, and the tuning of three neurons with Poisson regression fits. Bands and bars are 95% t intervals over 40 trials, and color is direction in every panel. Script: <a href="../examples/scripts/showcase_neurons.py"><code>showcase_neurons.py</code></a>.</td>
-  </tr>
-  <tr>
-    <td><img src="../examples/assets/showcase_diffusion.svg" alt="Diffusion from noise to data: a dark density map fans out from one Gaussian into five modes with smooth ODE paths and jagged SDE paths, above two filmstrips of a point cloud becoming a two-arm spiral, and three panels on outcome information, path ends against starts, and sampler error" width="700"></td>
-  </tr>
-  <tr>
-    <td>Sampling by diffusion, computed from Gaussian mixtures with a closed-form score: the density of a five-mode mixture from noise to data with probability flow ODE paths and reverse SDE paths, and samples of a two-arm spiral at the same times. Below, how early the outcome is decided, the end of each path against its start, and the error of three samplers against the number of score evaluations. The frames at <i>t</i> = 1.0, 0.8 and 0.6 look alike, as the map above them does there: under this schedule the distribution stays close to the noise until then. Script: <a href="../examples/scripts/showcase_diffusion.py"><code>showcase_diffusion.py</code></a>.</td>
-  </tr>
-  <tr>
-    <td><img src="../examples/assets/showcase_evolution.svg" alt="A simulated directed-evolution campaign: a lineage tree colored by activity beside a matrix of its substitutions, per-round activity distributions, activity against folding cost with a Pareto front, a sequence logo of the final library, and each substitution's effect in the parent against its effect where it was made" width="700"></td>
-  </tr>
-  <tr>
-    <td>A directed-evolution campaign simulated on one NK fitness landscape, under a chosen seed: the variants carried forward through ten rounds as a tree colored by activity, with the substitutions of each tip beside it, each round's library with its best variant, and activity against folding cost with the Pareto front. Below, the final library as a sequence logo, with residues under 0.25 bits as gray blocks, and the effect of each kept substitution in the parent against its effect where it was made, with a least-squares fit. Script: <a href="../examples/scripts/showcase_evolution.py"><code>showcase_evolution.py</code></a>.</td>
-  </tr>
-  <tr>
-    <td><img src="../examples/assets/showcase_seedlings.svg" alt="Simulated seedlings grown in low, medium and high light, in the GraphPadPrism style: light-response curves of net CO2 assimilation that level off higher with more growth light, with a shaded inset of the lowest flux densities, beside leaf area over 40 days, above leaf mass per area of every plant under significance brackets, columns of the leaf, stem and root fractions with the plants on them, and gross assimilation capacity rising with leaf nitrogen along a regression line" width="700"></td>
-  </tr>
-  <tr>
-    <td>The one showcase figure in the GraphPadPrism style: a simulated growth-light experiment with eight seedlings each in low, medium and high light. Bars are the 95% confidence interval of the mean (Student's <i>t</i>, <i>n</i> = 8 plants); in the panels of curves an interval that reaches less than 5.5 pt from its mean is not drawn. The curves are a non-rectangular hyperbola and a logistic curve, fitted by least squares to all plants of a treatment. The inset stretches the shaded range, and in it the symbols of low and high light are moved 10 &micro;mol m<sup>-2</sup> s<sup>-1</sup> to the left and to the right, so that the three do not hide each other. LMA is leaf mass per area; ** is <i>P</i> &lt; 0.01 and *** <i>P</i> &lt; 0.001 in Welch's <i>t</i> tests with Holm's correction. Gross <i>A</i><sub>max</sub> is the asymptote of the gross rate in a hyperbola fitted to each plant, and its regression on leaf nitrogen runs across all 24 plants, so it shows the trend across treatments, not within one. The seed, 0, was not chosen, but the spreads of the model were tuned while looking at this figure. Script: <a href="../examples/scripts/showcase_seedlings.py"><code>showcase_seedlings.py</code></a>.</td>
-  </tr>
-</table>
+- **Surfaces and maps** &middot; [Graphene](#graphene-bands) &middot;
+  [Proteins](#protein-contacts) &middot; [Genomes](#circular-genome-scan)
+- **Patterns and paths** &middot; [Reaction-diffusion](#reaction-diffusion-patterns) &middot;
+  [Free energy](#free-energy-landscape) &middot; [Diffusion models](#diffusion-models)
+- **Signals** &middot; [Spectra](#transient-absorption) &middot; [Neurons](#neural-activity)
+- **Lineages** &middot; [Cell fates](#cell-fates) &middot; [Directed evolution](#directed-evolution)
+
+### Graphene bands
+
+[Python script](../examples/scripts/showcase_graphene.py) &middot; [PDF](../examples/assets/showcase_graphene.pdf) &middot;
+[SVG](../examples/assets/showcase_graphene.svg) &middot; [All figures](#showcase)
+
+<p align="center">
+  <img src="../examples/assets/showcase_graphene.svg" alt="Peach and pale blue energy bands touch above a hexagonal zone. A close-up shows one Dirac point. The lower panels align the band structure, density of states and Hofstadter butterfly by energy." width="700">
+</p>
+
+The two surfaces touch at the Dirac points. A NumPy renderer colors each visible point by its
+energy in the tight-binding model. Fine outlines trace the folds. The band plot, density of states
+and Hofstadter butterfly share an energy axis. Gap colors encode Hall conductance.
+
+<details>
+<summary>Paths, enlargements and dashed curves</summary>
+
+The band plot follows the marked path across the hexagon. The two panels at upper right enlarge
+the square around K and the low-flux rectangle in the butterfly. Arrows show pseudospin and
+black dashes show the linear Dirac model.
+
+</details>
+
+### Protein contacts
+
+[Python script](../examples/scripts/showcase_contacts.py) &middot; [PDF](../examples/assets/showcase_contacts.pdf) &middot;
+[SVG](../examples/assets/showcase_contacts.svg) &middot; [All figures](#showcase)
+
+<p align="center">
+  <img src="../examples/assets/showcase_contacts.svg" alt="A pale blue and mint protein ribbon over 16 simulated structures. Coral marks contacts between domains in the ribbon, paired scatter, arcs and contact map. An error map and a local accuracy profile share the residue axis." width="700">
+</p>
+
+A synthetic two-domain protein appears against 16 simulated predictions. The ribbon and the
+profile below the maps share a color scale for mean C-alpha lDDT. Coral marks contacts between
+domains. Each gray line in the scatter joins two contact recall values for one prediction.
+The simulation uses a selected seed.
+
+<details>
+<summary>Reading the maps and the selected example</summary>
+
+The arcs and maps share a residue axis. The upper triangle shows reference distances and the
+lower triangle shows how often predictions place a pair in contact. The second map shows mean
+aligned error, from white at zero to lavender at larger errors. The band around the lDDT profile
+spans the 10th to 90th percentiles.
+
+The scatter counts long-range reference contacts retained after prediction. It excludes new
+contacts. For contacts between domains, the Spearman correlation of recall with Domain 2 RMSD
+ranged from -0.81 to -0.05 across seeds 0 through 15. The selected run (seed 2) gave -0.53.
+
+</details>
+
+### Circular genome scan
+
+[Python script](../examples/scripts/showcase_genome.py) &middot; [PDF](../examples/assets/showcase_genome.pdf) &middot;
+[SVG](../examples/assets/showcase_genome.svg) &middot; [All figures](#showcase)
+
+<p align="center">
+  <img src="../examples/assets/showcase_genome.svg" alt="A circular scan of 12 simulated chromosomes. Coral and blue chords highlight two of nine loci. The strongest peak opens into a regional plot below, with replication results on the right." width="700">
+</p>
+
+The outer ring shows associations for 60,000 simulated markers. The strongest peak opens into a
+regional plot below. Coral and blue link the two hubs to their effects in the right column. Seed
+36 was chosen because the scan finds all nine simulated loci and the top peak falls in the
+displayed window.
+
+<details>
+<summary>Cohorts, significance and prediction</summary>
+
+The simulation uses 3,000 people for discovery and 1,500 for replication. Inside the scan are
+chromosome bands, open chromatin in five tissues, gene density and chords to genes associated
+with each locus. The threshold and the envelope for the ordered p-values come from 400 permutations.
+
+The effect estimates have 95% confidence intervals. The last panel groups the replication cohort
+by decile of the score built from discovery effects. Points show means with 95% t intervals over
+150 people per decile. The regression and R-squared use all 1,500 individuals.
+
+</details>
+
+### Reaction-diffusion patterns
+
+[Python script](../examples/scripts/showcase_patterns.py) &middot; [PDF](../examples/assets/showcase_patterns.pdf) &middot;
+[SVG](../examples/assets/showcase_patterns.svg) &middot; [All figures](#showcase)
+
+<p align="center">
+  <img src="../examples/assets/showcase_patterns.svg" alt="Simulated holes, stripes and spots fill a phase diagram. Symbols link the map to three separate simulations and their power spectra. A space-time plot follows a replicating pulse." width="700">
+</p>
+
+One Gray-Scott simulation fills the phase diagram. The kill rate varies horizontally and the
+feed rate vertically. White marks zero concentration. Higher concentrations range from mint to
+lavender. Three computed stability curves cross the patterns. Matching symbols link locations
+on the map to separate simulations and their power spectra.
+
+<details>
+<summary>What the snapshot captures</summary>
+
+The waves and replicating spots keep moving. A finer grid changes the reported wavelengths by
+up to 3%. The diamond marks the rates used for the one-dimensional pulse at lower left.
+
+</details>
+
+### Free-energy landscape
+
+[Python script](../examples/scripts/showcase_landscape.py) &middot; [PDF](../examples/assets/showcase_landscape.pdf) &middot;
+[SVG](../examples/assets/showcase_landscape.svg) &middot; [All figures](#showcase)
+
+<p align="center">
+  <img src="../examples/assets/showcase_landscape.svg" alt="A path connects three basins on a contour map. Free-energy profiles follow its edges, with a trace of one simulated walker and a comparison of state occupancies below." width="700">
+</p>
+
+A warm line follows the computed minimum free-energy path through the three basins of the
+Mueller-Brown potential. Two simulated paths were chosen to show crossings near and far from
+the saddle. The time trace follows a walker chosen for its many transitions.
+
+<details>
+<summary>Profiles and uncertainty</summary>
+
+The profiles and occupancy bars come from numerical integration of the Boltzmann distribution.
+White dots summarize 40 independent simulated Langevin walkers. The 95% t intervals use the
+walkers as replicates. The profiles convert the mean density and its interval limits to free energy.
+
+</details>
+
+### Diffusion models
+
+[Python script](../examples/scripts/showcase_diffusion.py) &middot; [PDF](../examples/assets/showcase_diffusion.pdf) &middot;
+[SVG](../examples/assets/showcase_diffusion.svg) &middot; [All figures](#showcase)
+
+<p align="center">
+  <img src="../examples/assets/showcase_diffusion.svg" alt="A density map splits into five modes. Smooth ODE paths and jagged SDE paths run above two rows of samples forming a spiral. Three plots compare outcome information, endpoints and sampler error." width="700">
+</p>
+
+A computed density splits into five modes. Smooth probability flow ODE paths and jagged reverse
+SDE paths share the same density at each time. In both rows of simulated samples, apricot
+squares and lilac circles identify which spiral arm each point reaches.
+
+<details>
+<summary>Sampling and timing</summary>
+
+The Gaussian mixtures have a closed-form score. The distribution stays close to noise through
+the first three frames at times 1.0, 0.8 and 0.6. The bottom row compares how early an outcome
+is determined, where paths end given their starting points, and the error of three samplers at
+a given number of score evaluations.
+
+</details>
+
+### Transient absorption
+
+[Python script](../examples/scripts/showcase_spectra.py) &middot; [PDF](../examples/assets/showcase_spectra.pdf) &middot;
+[SVG](../examples/assets/showcase_spectra.svg) &middot; [All figures](#showcase)
+
+<p align="center">
+  <img src="../examples/assets/showcase_spectra.svg" alt="A coral and blue absorption map with solid positive and dashed negative fit contours. Carets mark cuts for spectra and time traces. The bottom panels compare spectra, lifetimes and singular values." width="700">
+</p>
+
+The heat map shows simulated transient absorption. The contours trace the global fit at 2, 4
+and 6 mOD above zero (solid) and below zero (dashed). Carets mark the cuts through the map.
+Symbols show the simulated samples and lines show the fit.
+
+<details>
+<summary>Model, fit and uncertainty</summary>
+
+Species A decays to B, B to C and C to the ground state with time constants of 0.8, 30 and
+1200 ps. The simulation uses Gaussian bands, a 0.15 ps instrument response and Gaussian noise
+with seed 0, the first tried. Each cut uses the delay of peak fitted population or the wavelength
+of peak fitted absorption for one species. The gray trace follows the bleach.
+
+The bottom row compares fitted and true spectra, shows 95% confidence intervals for the fitted
+time constants and compares the singular values of the data and residual. Three components stand
+above the noise in the data and none in the residual. The fit assumes increasing time constants.
+Other orders fit equally well with different spectra.
+
+</details>
+
+### Neural activity
+
+[Python script](../examples/scripts/showcase_neurons.py) &middot; [PDF](../examples/assets/showcase_neurons.pdf) &middot;
+[SVG](../examples/assets/showcase_neurons.svg) &middot; [All figures](#showcase)
+
+<p align="center">
+  <img src="../examples/assets/showcase_neurons.svg" alt="A spike raster on white, population rate and decoded reach directions alongside eight trajectories and a polar tuning plot. Three sets of ridgelines follow individual neurons." width="700">
+</p>
+
+Each tick marks a spike in one simulated trial. The tint behind the ticks deepens with the mean
+firing rate across 40 training trials for that reach direction. Hue encodes direction across the
+raster, trajectories, polar plot and ridgelines.
+
+<details>
+<summary>Trials and decoding</summary>
+
+The raster orders 150 neurons by preferred direction. The decoder uses the last 100 ms of
+spikes in 96 held-out trials across eight directions. Trajectories follow trial averages on the
+two leading principal components of the differences between reaches. The tuning curves show
+Poisson regression fits. Bands and error bars are 95% t intervals over 40 trials per direction.
+
+</details>
+
+### Cell fates
+
+[Python script](../examples/scripts/showcase_cells.py) &middot; [PDF](../examples/assets/showcase_cells.pdf) &middot;
+[SVG](../examples/assets/showcase_cells.svg) &middot; [All figures](#showcase)
+
+<p align="center">
+  <img src="../examples/assets/showcase_cells.svg" alt="An embedding branches from a ring of cycling cells into four fates. Ribbons show the changing state fractions, with expression profiles and a marker gene dot plot beside a lineage tree." width="700">
+</p>
+
+This simulation follows 17,500 cells through two decisions. The same four colors identify the
+fates in the embedding, the flow diagram and the marker plot. Seed 3 was selected because the
+embedding keeps all branches connected.
+
+<details>
+<summary>Density, time and gene expression</summary>
+
+Pale contours trace cell density and take their hue from nearby cells. Ribbons follow the same
+cells from day 0 to day 6. The three gene programs show means and bands of one standard deviation
+across cells along pseudotime. In the marker plot, dot area gives the fraction of cells expressing
+a gene and color gives mean expression.
+
+</details>
+
+### Directed evolution
+
+[Python script](../examples/scripts/showcase_evolution.py) &middot; [PDF](../examples/assets/showcase_evolution.pdf) &middot;
+[SVG](../examples/assets/showcase_evolution.svg) &middot; [All figures](#showcase)
+
+<p align="center">
+  <img src="../examples/assets/showcase_evolution.svg" alt="An activity-colored lineage tree aligns with a substitution matrix. Other panels show activity by round, a Pareto front, a sequence logo and the effects of substitutions in two backgrounds." width="700">
+</p>
+
+Ten rounds of a simulated campaign on an NK landscape form a lineage tree. Each tip lines up
+with a row of the substitution matrix. Teal marks substitutions in both the matrix and the
+sequence logo. The example uses a selected seed, 31.
+
+<details>
+<summary>How to read the supporting panels</summary>
+
+The tree highlights the best retained variant. The rose line above the distributions tracks
+the best of all 144 variants assayed in each round. Distribution color gives the round's median
+activity. The same rose line marks the Pareto front in the plot below.
+
+Gray blocks in the final library logo stand for residues below 0.25 bits. The scatter compares
+each retained substitution's effect in the parent with its effect where it was made. Color gives
+the activity of that background before the substitution. The solid line is a least-squares fit.
+
+</details>
 
 ## Style comparison
 
-The same plot with Matplotlib's defaults, drawn by
-[`examples/scripts/styles_demo.py`](../examples/scripts/styles_demo.py), and in the Personal style with
-`auto_ticks`, drawn by [`examples/scripts/personal_demo.py`](../examples/scripts/personal_demo.py) in the layout
-of [Layout in inches](layout.md#axes-legends-and-titles):
+The two styles use the same solid sine and dashed cosine curves with [`auto_ticks`](ticks.md#auto_ticks).
+The Personal figure is 3 by 2.25 inches. The GraphPadPrism figure is 4 by 3 inches.
 
-<table>
-  <tr>
-    <th>Matplotlib defaults</th>
-    <th><code>mplplots.styles.Personal</code> + <code>auto_ticks</code></th>
-  </tr>
-  <tr>
-    <td><img src="../examples/assets/default_style.svg" alt="Sine and cosine plotted with Matplotlib's default style" width="640"></td>
-    <td><img src="../examples/assets/personal_style.svg" alt="The same plot in the Personal style with auto_ticks: Arial 8 pt text, no top or right spines, one minor tick between major ticks" width="300"></td>
-  </tr>
-</table>
+<p align="center">
+  <img src="../examples/assets/personal_style.svg" alt="Sine and cosine in Personal with Arial 8 pt labels, thin axes and minor ticks" width="300">
+  <img src="../examples/assets/graphpadprism_style.svg" alt="Sine and cosine in GraphPadPrism with bold Arial labels, outward ticks and thin curves" width="400">
+</p>
+
+<details>
+<summary>Show the same curves on Matplotlib's default 6.4 by 4.8 inch canvas</summary>
+
+<p align="center">
+  <img src="../examples/assets/default_style.svg" alt="Sine and cosine with Matplotlib's default axes, legend and canvas size" width="640">
+</p>
+
+</details>
+
+[`personal_demo.py`](../examples/scripts/personal_demo.py) draws the Personal version using
+[axes placed in inches](layout.md#axes-legends-and-titles).
+[`styles_demo.py`](../examples/scripts/styles_demo.py) draws the other two.
 
 ## Personal style
 
-Generated by [`examples/scripts/personal_demo.py`](../examples/scripts/personal_demo.py), which also produces the
-Personal image of the [style comparison](#style-comparison). Each figure sets its ticks with
-[`auto_ticks`](ticks.md#auto_ticks), and every figure passes `assert_figure`:
+[`personal_demo.py`](../examples/scripts/personal_demo.py) uses [color pairs](colors.md#color-pairs) for
+lines, points and fills. The script sets the ticks with `auto_ticks` and checks every figure with
+`assert_figure`.
 
-<table>
-  <tr>
-    <td><img src="../examples/assets/personal_mean_sem.svg" alt="Mean and SEM bands with a dashed second state and a threshold line" width="450"></td>
-    <td><img src="../examples/assets/personal_distribution.svg" alt="Two binned distributions as filled curves" width="330"></td>
-  </tr>
-  <tr>
-    <td><code>plot_mean_sem</code> bands, a second state in <code>SECONDARY_LINESTYLE</code>, and a <code>REFERENCE_LINE</code> threshold</td>
-    <td><code>plot_distribution</code> curves with their legend proxies</td>
-  </tr>
-  <tr>
-    <td><img src="../examples/assets/personal_grid.svg" alt="A 2 by 2 grid of panels with replicate dots and fitted curves" width="410"></td>
-    <td><img src="../examples/assets/personal_bars.svg" alt="Grouped bars with replicate dots, confidence intervals, and significance stars" width="360"></td>
-  </tr>
-  <tr>
-    <td>A 2 by 2 <code>grid_inches</code> layout with shared axes and <code>add_shared_ylabel</code></td>
-    <td>Filled and hollow bars, 95% t intervals, replicates, and <code>significance_stars</code></td>
-  </tr>
-</table>
+<p align="center">
+  <img src="../examples/assets/personal_mean_sem.svg" alt="Three directly labeled profiles with standard error bands, a dashed line for stimulation and a horizontal threshold" width="450">
+  <img src="../examples/assets/personal_distribution.svg" alt="Overlapping reference and treatment distributions with solid and dashed outlines" width="330">
+</p>
+
+**Profiles and distributions.** [`plot_mean_sem`](plots.md) shows the mean and one SEM over
+six simulated replicates per curve. A dashed line distinguishes the second treatment state.
+`plot_distribution` shows the percentage per 0.2 &Aring; bin, using all 5,000 reference and 4,000
+treated samples as the respective denominators.
+
+<p align="center">
+  <img src="../examples/assets/personal_grid.svg" alt="Four panels with replicate dots and the model curves used to simulate them" width="410">
+  <img src="../examples/assets/personal_bars.svg" alt="Filled and hollow bars with individual replicates, confidence intervals and significance brackets" width="360">
+</p>
+
+**Small multiples and grouped bars.** `grid_inches` and `add_shared_ylabel` align four simulated
+time courses. The bars show means, individual points and 95% t intervals over six replicates per
+group and state. `significance_stars` uses Holm-adjusted p-values from permutation tests.
 
 ## GraphPadPrism style
 
-Generated by [`examples/scripts/styles_demo.py`](../examples/scripts/styles_demo.py), in the GraphPadPrism style,
-on Prism's default 3 by 2 in plot area (2 by 2 in for the five bars). Every figure passes
-`assert_figure` against the style, and a legend beside the plot starts 0.4 in to its right, at its
-top, within about 0.7 pt of where Prism puts it:
+For a multi-panel example, see the [seedling growth experiment](#seedling-growth).
 
-<table>
-  <tr>
-    <td><img src="../examples/assets/graphpadprism_style.svg" alt="Sine and cosine in the GraphPadPrism style: Arial Bold text, 1.44 pt axes, outward ticks, thin lines" width="400"></td>
-    <td><img src="../examples/assets/graphpadprism_bar.svg" alt="Bar chart in the GraphPadPrism style with black bar borders" width="300"></td>
-  </tr>
-  <tr>
-    <td>The comparison plot in the GraphPadPrism style</td>
-    <td>Bar chart colored with <code>BLUES[:5]</code>, with Prism's black borders</td>
-  </tr>
-  <tr>
-    <td colspan="2"><img src="../examples/assets/graphpadprism_ocean.svg" alt="Multi-line plot with the legend beside it" width="550"></td>
-  </tr>
-  <tr>
-    <td colspan="2">Phase-shifted waves in <code>OCEAN</code></td>
-  </tr>
-  <tr>
-    <td colspan="2"><img src="../examples/assets/graphpadprism_grouped_bar.svg" alt="Grouped bar chart with the legend beside it" width="550"></td>
-  </tr>
-  <tr>
-    <td colspan="2">Grouped bar chart in <code>AUTUMN</code>, with Prism's black borders</td>
-  </tr>
-  <tr>
-    <td colspan="2"><img src="../examples/assets/graphpadprism_errorbar.svg" alt="Error bar plot with the legend beside it" width="550"></td>
-  </tr>
-  <tr>
-    <td colspan="2">Group means with x and y error bars in <code>CORAL</code></td>
-  </tr>
-</table>
+[`styles_demo.py`](../examples/scripts/styles_demo.py) draws these examples on Prism's 3 by 2 inch plot
+area, except for the five bars on a 2 by 2 inch area. Each figure passes `assert_figure` with
+`style="GraphPadPrism"`. The outside legends start 0.4 inches to the right of the axes, aligned
+with the top of the plot.
+
+<p align="center">
+  <img src="../examples/assets/graphpadprism_ocean.svg" alt="Six phase-shifted waves with distinct symbols in shades of blue" width="550">
+</p>
+
+**Phase shifts.** Six `OCEAN` fills sit on darker lines of the same hue. The symbols fall between
+crossings so that readers can follow each wave in grayscale.
+
+<p align="center">
+  <img src="../examples/assets/graphpadprism_errorbar.svg" alt="Five different marker shapes with horizontal and vertical error bars" width="550">
+</p>
+
+**Two-axis uncertainty.** Each point is the mean of 12 simulated pairs. Bars span one standard
+deviation on each axis, with divisor 12. The markers use `CORAL` fills and darker edges.
+
+<p align="center">
+  <img src="../examples/assets/graphpadprism_bar.svg" alt="Five bars with black borders and fills from light to dark blue" width="300">
+  <img src="../examples/assets/graphpadprism_grouped_bar.svg" alt="Pale blue, mint and pink bars with black borders grouped by quarter" width="550">
+</p>
+
+**Bar borders.** Both plots use Prism's black borders. The blue bars use `BLUES[:5]`. The grouped
+bars use `CUSTOM` colors 0, 5 and 3, ordered from light to dark.
+
+### Seedling growth
+
+[Python script](../examples/scripts/showcase_seedlings.py) &middot; [PDF](../examples/assets/showcase_seedlings.pdf) &middot;
+[SVG](../examples/assets/showcase_seedlings.svg) &middot; [GraphPadPrism examples](#graphpadprism-style)
+
+<p align="center">
+  <img src="../examples/assets/showcase_seedlings.svg" alt="Simulated seedling responses in GraphPadPrism. The light-response curves level off higher under stronger growth light. Other panels show growth, leaf mass per area, biomass fractions and assimilation versus leaf nitrogen." width="700">
+</p>
+
+The GraphPadPrism style pairs fitted curves with observations from eight simulated plants per
+light level. Shapes and colors identify the three treatments across all five panels. Seed 0
+was the only seed tried. The model spreads were tuned while viewing this figure.
+
+<details>
+<summary>Fits, intervals and significance tests</summary>
+
+The curves are least-squares fits of a non-rectangular hyperbola and a logistic curve to all
+plants in each treatment. Error bars are 95% Student's t intervals for the mean over eight plants.
+The curve panels omit intervals extending less than 5.5 pt from the mean. The inset expands the
+shaded range and shifts low and high light symbols left and right by 10 &micro;mol m<sup>-2</sup>
+s<sup>-1</sup> to separate them. The fitted curves stay in place.
+
+LMA is leaf mass per area. Two and three stars indicate Holm-adjusted p-values below 0.01 and
+0.001 in pairwise Welch's t-tests. Gross <i>A</i><sub>max</sub> is the asymptote of each plant's
+fitted gross assimilation curve. Its regression on leaf nitrogen pools all 24 plants and describes
+the trend across treatments.
+
+</details>
 
 ## Palettes
 
-Generated by [`examples/scripts/palettes_demo.py`](../examples/scripts/palettes_demo.py), which also produces the
-palette swatches and the `get_colors` figure of [Colors](colors.md#color-palettes):
+[`palettes_demo.py`](../examples/scripts/palettes_demo.py) uses the original swatches for fills.
+For fine outlines, [`pastel_edge`](../examples/scripts/_common.py) lowers lightness in steps until the
+color reaches 3:1 contrast on white at `LINE_ALPHA`. See [Colors](colors.md#color-palettes)
+for all 25 palettes, six color families and the `get_colors` examples.
 
-<table>
-  <tr>
-    <td><img src="../examples/assets/custom_multiline.svg" alt="Multi-line plot" width="450"></td>
-    <td><img src="../examples/assets/dusk_hbar.svg" alt="Horizontal bar chart" width="350"></td>
-  </tr>
-  <tr>
-    <td>All 11 <code>CUSTOM</code> colors as lines</td>
-    <td>Horizontal bar chart in <code>DUSK</code></td>
-  </tr>
-  <tr>
-    <td><img src="../examples/assets/spring_area.svg" alt="Stacked area chart" width="450"></td>
-    <td><img src="../examples/assets/candy_pie.svg" alt="Pie chart" width="250"></td>
-  </tr>
-  <tr>
-    <td>Stacked area chart in <code>SPRING</code></td>
-    <td>Pie chart in <code>CANDY</code></td>
-  </tr>
-  <tr>
-    <td colspan="2"><img src="../examples/assets/scatter_comparison.svg" alt="Scatter plots in three palettes" width="550"></td>
-  </tr>
-  <tr>
-    <td colspan="2">Scatter plots in <code>OCEAN</code>, <code>ROSE</code>, and <code>FOREST</code></td>
-  </tr>
-</table>
+<p align="center">
+  <img src="../examples/assets/custom_multiline.svg" alt="Eleven offset waves labeled by their index in the CUSTOM palette" width="450">
+  <img src="../examples/assets/dusk_hbar.svg" alt="Eleven ranked horizontal bars with value labels in the DUSK palette" width="350">
+</p>
+
+**Eleven colors in order.** The wave plot uses every color in `CUSTOM`. Each wave returns to its
+labeled baseline at both ends. The horizontal bars follow the order of `DUSK`.
+
+<p align="center">
+  <img src="../examples/assets/spring_area.svg" alt="Six stacked areas in the SPRING palette with the legend in stack order" width="450">
+  <img src="../examples/assets/candy_pie.svg" alt="Ring chart with ten CANDY colors and individual percentage labels" width="250">
+</p>
+
+**Parts of a whole.** White lines separate adjacent `SPRING` layers and `CANDY` wedges. The area
+chart and its legend read in the same order from top to bottom.
+
+<p align="center">
+  <img src="../examples/assets/scatter_comparison.svg" alt="The same 220 points colored with OCEAN, ROSE and FOREST" width="550">
+</p>
+
+**One point cloud, three palettes.** All three panels plot the same points in the same order.
 
 ## Regenerating the images
 
@@ -216,15 +424,15 @@ card. The banner PDF uses the same outlines as the SVG. Its PNG is 160 dpi.
 
 ## Conventions
 
-The images use the Personal style, except the `graphpadprism_*` images and `showcase_seedlings` in
-the GraphPadPrism style and the Matplotlib-defaults image of the
-[style comparison](#style-comparison). The showcase figures name no real gene, protein, drug,
-cohort or data set, and where a seed or an example was chosen, the script and the caption say so.
-Each figure is laid out in round inches (its size, the position and size of each axes, and the
-anchors of legends and titles), and the files are saved uncropped with `save_figure`, so they keep
-that size. The README and these pages show every image at 100 pixels per inch of figure width, so
-the text of each figure appears at the same scale; the banner of the README alone spans the page.
-Variables in labels and legends are math text, such as `$x$` and `$\sin(x)$`. The scripts need
-Arial Regular and Italic installed, and `styles_demo.py` and `showcase_seedlings.py` Arial Bold and
-Bold Italic as well; they exit with an error without them, instead of writing images in a fallback
-font.
+The README features Personal. The [seedling figure](#seedling-growth) illustrates GraphPadPrism
+here in the gallery. Both styles support [layouts in inches](layout.md).
+
+The README and documentation display SVGs. For each individual plot,
+[`save_figure`](saving.md) writes a 600 dpi PNG, PDF and SVG at the full canvas size.
+PDF and SVG keep axes and labels as vectors alongside raster layers such as heat maps and
+dense point clouds. The styles embed TrueType fonts in PDF and convert text to paths in SVG.
+Rerunning a script in the same environment reproduces the files byte for byte.
+
+The README and gallery use 100 pixels per inch of figure width where space allows. The banner
+spans the page. The scripts use math text for variables and formulas and name no real genes,
+proteins, drugs, cohorts or data sets. Captions identify selected examples and seeds.

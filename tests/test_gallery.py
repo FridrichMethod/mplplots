@@ -171,3 +171,21 @@ def test_documentation_embeds_svg_and_links_to_local_files() -> None:
     for svg in ASSETS.glob("*.svg"):
         for fmt in mpp.FORMATS:
             assert svg.with_suffix("." + fmt).is_file()
+
+
+def test_readme_shows_personal_and_matches_the_gallery() -> None:
+    image = re.compile(
+        r'<img src="(?:\.\./)?examples/assets/([^"]+)\.svg" alt="([^"]+)" width="([^"]+)">'
+    )
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    gallery = (ROOT / "docs/gallery.md").read_text(encoding="utf-8")
+    featured = {name: (alt, width) for name, alt, width in image.findall(readme)}
+    references = {name: (alt, width) for name, alt, width in image.findall(gallery)}
+    assert "readme_banner" in featured
+    assert sum(name.startswith("showcase_") for name in featured) == 4
+    assert "showcase_seedlings" in references
+    for name, description in featured.items():
+        if name == "readme_banner":
+            continue
+        assert name.startswith(("personal_", "showcase_")) and name != "showcase_seedlings"
+        assert description == references[name]

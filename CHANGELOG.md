@@ -9,18 +9,16 @@ All notable changes to mplplots are recorded here. The format follows
 ### Changed
 
 - Example scripts live in `examples/scripts/` and write their figures to `examples/assets/`.
-- The style and palette demos pair pastel fills with stronger outlines, label curves directly
-  and use line patterns or marker shapes to distinguish groups in grayscale.
-- The graphene, reaction-diffusion, free-energy and spectroscopy examples use light color
-  scales on white with contours, symbols and line styles to distinguish features.
-- The contact map, genome scan, neural traces, cell fates, directed evolution and seedling
-  examples use consistent colors across related panels and white backgrounds.
 - The README and documentation display SVGs. The banner combines ten Personal showcase SVGs
   in three rows on white and also comes as a PDF and 160 dpi PNG.
-- The README leads with a gallery and four figures at page scale.
-  Installation, the quick start and a table of the features follow, and the details they used to
-  carry are in `docs/`: how to install the agent skill in `docs/coding-agents.md`, and where the
-  names are imported from in `docs/README.md`.
+- The gallery pairs light pastel fills with stronger outlines. Direct labels, line patterns
+  and marker shapes distinguish groups in grayscale. The packaged styles and palettes are
+  unchanged.
+- The README features four Personal figures at page scale. The gallery links to each
+  showcase script, PDF and SVG. GraphPadPrism examples remain in the documentation.
+- The README quick start computes the mean and standard error from six simulated responses.
+- The README links to the agent skill installation instructions in `docs/coding-agents.md`
+  and the import reference in `docs/README.md`.
 
 ### Fixed
 
