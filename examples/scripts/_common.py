@@ -34,6 +34,14 @@ APRICOT = mplplots.ColorPair(fill="#f9d6af", edge="#c4782e")
 CORAL = mplplots.ColorPair(fill="#f7c6bd", edge="#c8605b")
 ROSE = mplplots.ColorPair(fill="#f6cee4", edge="#bc5279")
 PURPLE = mplplots.ColorPair(fill="#d4cef0", edge="#6c5aa6")
+SHOWCASE_PAIRS = {
+    "Sky blue": BLUE,
+    "Teal": TEAL,
+    "Apricot": APRICOT,
+    "Coral": CORAL,
+    "Rose": ROSE,
+    "Lavender": PURPLE,
+}
 
 
 def pastel_edge(fill: str) -> str:

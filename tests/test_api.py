@@ -94,6 +94,20 @@ def test_style_guide_examples_run_in_order(tmp_path: Path, monkeypatch: pytest.M
     run_documented_examples("references/style-guide.md", {"plt": plt, "np": np, "mpp": mpp})
 
 
+@pytest.mark.parametrize("page", ["colors.md", "saving.md"])
+def test_color_and_export_examples_run_independently(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, page: str
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    source = Path(__file__).resolve().parents[1] / "docs" / page
+    blocks = PYTHON_BLOCK.findall(source.read_text(encoding="utf-8"))
+    assert blocks
+    for block in blocks:
+        with plt.rc_context():
+            exec(compile(block, str(source), "exec"), {})
+            plt.close("all")
+
+
 def test_readme_quick_start(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
     readme = Path(__file__).resolve().parents[1] / "README.md"

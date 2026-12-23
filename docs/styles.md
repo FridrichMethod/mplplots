@@ -96,6 +96,12 @@ any project.
 
 ## What the Personal style changes
 
+The [gallery](gallery.md#showcase) combines Personal with explicit
+[fill and edge colors](colors.md#color-pairs). The style file leaves the color cycle,
+figure background and axes background to Matplotlib or the active theme. Start with
+white figure and axes backgrounds for the gallery look. If a previous theme has changed
+them, apply Personal over Matplotlib's defaults before creating the figure.
+
 | Area | Settings |
 | --- | --- |
 | Figure | No figure size is set. Saved at 600 dpi and shown on screen at 150 dpi. Saved files are not cropped, so they keep the figure's size; pass `bbox_inches="tight"` to `savefig` to crop to the drawn content. |

@@ -8,6 +8,8 @@ All notable changes to mplplots are recorded here. The format follows
 
 ### Added
 
+- The Colors page shows six Personal fill and edge pairs on the same curves, bands,
+  points and bars, with hex codes and guidance on adjusting the colors at print size.
 - `check_figure` warns about `rasterized-text` when a label, legend or axis would turn
   into an image in PDF and SVG. Dense marks can still be rasterized on their own.
 

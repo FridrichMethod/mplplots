@@ -1,8 +1,73 @@
 # Colors
 
-`mplplots.palettes` holds named palettes and a sampler for any Matplotlib colormap, and
-`mplplots.colors` holds the color rules of the Personal style: fill and edge pairs, lighter and
-darker shades, contrast checks, and alpha and line constants.
+Choose a [color pair](#color-pairs) for each group readers need to follow across panels.
+Use a [colormap](#sampling-any-colormap) for a measured value. The
+[palette catalog](#color-palettes) provides individual swatches for either purpose.
+
+## Color pairs
+
+Personal figures use a light, flat fill and a stronger edge on white. In this chart each
+row uses the same two colors. Compare the opaque bar with the translucent band and dots.
+
+<img src="../examples/assets/color_pairs.svg" alt="Sky blue, teal, apricot, coral, rose and lavender. Each row shows fill and edge hex codes, a line with a shaded band, scatter points and bars." width="700">
+
+[Color definitions](../examples/scripts/_common.py) &middot;
+[Drawing code](../examples/scripts/palettes_demo.py) &middot;
+[SVG](../examples/assets/color_pairs.svg) &middot; [PDF](../examples/assets/color_pairs.pdf)
+
+The six pairs are starting points. `mpp.use()` applies the typography and axes settings
+and leaves the color cycle alone. Keep a project's established colors for named conditions.
+For a new project, pick the pairs you need and give them role names in one palette module.
+
+```python
+import mplplots as mpp
+
+REFERENCE = mpp.ColorPair(fill="#cccccc", edge="#7a7a7a")
+TREATED = mpp.ColorPair(fill="#bce4f9", edge="#3b7eb8")
+RECOVERY = mpp.ColorPair(fill="#f9d6af", edge="#c4782e")
+PALETTE = {"reference": REFERENCE, "treated": TREATED, "recovery": RECOVERY}
+
+fill, edge = TREATED  # a ColorPair unpacks as fill, edge
+assert mpp.check_palette(PALETTE) == []  # put this in the project's tests
+```
+
+### Adjust the layer that needs it
+
+| In the rendered figure | Try first |
+| --- | --- |
+| A large area dominates the panel | Lighten its fill and keep the outline distinct. Remove decorative shading. |
+| Groups look gray or hard to tell apart | Separate the hues. Check them against white at the actual opacity of the marks. |
+| The fill works but the curve disappears | Darken the edge alone. For overlapping lines, add dashes, markers or direct labels. |
+| The figure reads well in color but loses meaning in grayscale | Use a second cue consistently across panels and in the legend. |
+
+Compare color revisions on the same data at the final size. The [cell fates](gallery.md#cell-fates)
+example repeats each fate's color across the embedding, ribbons and profiles. In
+[transient absorption](gallery.md#transient-absorption), marker shapes identify species while
+a separate scale with a white midpoint shows positive and negative values.
+
+### Lightness and contrast
+
+- `lighten(color, amount=0.4)` and `darken(color, amount=0.3)` multiply HLS lightness by
+  `1 + amount` or `1 - amount` and return a lowercase `#rrggbb`. Small adjustments help
+  keep an already pale fill from turning white.
+- `relative_luminance(color)` returns the WCAG relative luminance.
+  `contrast_ratio(color, background="white", *, alpha=1.0)` measures contrast after drawing
+  the color at the given opacity over the background.
+- `check_palette(palette, *, min_edge_contrast=3.0, alpha=LINE_ALPHA, floors=None)` reports
+  repeated edges, edges as light as or lighter than their fills, and edges below the contrast
+  floor on white. An empty list means those checks passed. Inspect hue, overlap and legibility
+  in the actual plot. Reserve `floors` for a documented exception such as a required yellow
+  outline with its own marker shape.
+
+### Alpha and line constants
+
+| Constant | Value | Use |
+| --- | --- | --- |
+| `SCATTER_ALPHA` | `0.6` | Scatter dots |
+| `BAND_ALPHA` | `0.5` | Mean +/- SEM bands, confidence bands and the fill of `plot_distribution` |
+| `LINE_ALPHA` | `0.95` | Curves |
+| `REFERENCE_LINE` | `{"color": "0.55", "linestyle": "--", "linewidth": 0.8}` | Reference and threshold lines: `ax.axhline(1.0, **mpp.REFERENCE_LINE)` |
+| `SECONDARY_LINESTYLE` | `(0, (4, 2))` | The dash pattern of a second variable within one hue |
 
 ## Color palettes
 
@@ -35,22 +100,29 @@ between 0.3 and 0.8 (0.25 and 0.75 for `GREYS`), which skips near-white and near
 
 ### Using a palette
 
-```python
-import matplotlib.pyplot as plt
-import numpy as np
+A swatch can work well as a fill and be hard to see as a thin line. For example,
+`OCEAN[0]` has a contrast ratio of about 1.39 on white at `LINE_ALPHA`. Keep the swatch
+and derive an edge that clears the 3:1 screen.
 
+```python
 import mplplots as mpp
-from mplplots.palettes import BLUES, OCEAN
+from mplplots.palettes import OCEAN
+
+fill = OCEAN[0]
+pair = mpp.ColorPair(fill=fill, edge=mpp.darken(fill, 0.45))
+assert not mpp.check_palette({"treated": pair})
 
 mpp.use()
-
-x = np.linspace(0, 10, 100)
-fig, (ax1, ax2) = plt.subplots(1, 2)
-ax1.plot(x, np.sin(x), color=OCEAN[0])  # a single color
-for i, color in enumerate(OCEAN[1:4]):  # a slice
-    ax1.plot(x, np.sin(x + i + 1), color=color)
-ax2.bar(["A", "B", "C"], [3, 5, 4], color=BLUES[2:5])
+fig, (ax,) = mpp.grid_inches(width=2.5, height=1.5)
+ax.bar([1, 2, 3], [3, 5, 4], color=pair.fill, edgecolor=pair.edge, linewidth=0.8)
+mpp.auto_ticks(ax, bottom=0, top=6)
+ax.set_xticks([1, 2, 3], ["Early", "Middle", "Late"])
+ax.set_ylabel("Signal (a.u.)")
+mpp.assert_figure(fig)
 ```
+
+The [palette examples](gallery.md#palettes) derive each outline separately with
+[`pastel_edge`](../examples/scripts/_common.py). The amount needed depends on the fill.
 
 ### Making a palette the default color cycle
 
@@ -85,6 +157,10 @@ colors = cycle(OCEAN)
 
 ### Sampling any colormap
 
+Use a sequential scale for an ordered magnitude. When a midpoint has meaning, center a
+diverging scale there. Compare the same quantity with the same limits and normalization
+across panels. A project using only colormaps needs no named palette module.
+
 `get_colors(name, n, start=0.2, end=0.8)` returns `n` evenly spaced hex colors from any registered
 Matplotlib colormap. The default range skips the extreme ends of the colormap, and `n=1` returns
 the color at the midpoint. A qualitative colormap (`Set2`, `tab10`) has only a few colors, so the
@@ -105,48 +181,3 @@ get_colors("Set2", 8, start=0, end=1)  # all 8 colors of a qualitative colormap
 unknown colormap name, `get_colors` raises `ValueError`.
 
 <img src="../examples/assets/get_colors_demo.svg" alt="Bar charts colored with get_colors from coolwarm, viridis, and YlGnBu" width="600">
-
-## Color pairs
-
-`mplplots.colors` holds the color rules of the Personal style. A project keeps its colors in one
-palette module that maps each role (a condition, a sample, a reference) to a `ColorPair`. The
-edge carries the role's identity: lines, marker edges, bar borders. The fill is its pale partner,
-drawn under alpha in bands, distribution fills and scatter faces and opaque in bar faces. A figure
-colored only by color maps takes no color from the palette and needs none (style guide rule C1).
-
-```python
-import mplplots as mpp
-
-REFERENCE = mpp.ColorPair(fill="#cccccc", edge="#7a7a7a")
-TREATED = mpp.ColorPair(fill="#c7e9c0", edge="#4f9d58")
-PALETTE = {"reference": REFERENCE, "treated": TREATED}
-
-fill, edge = TREATED  # a ColorPair unpacks as fill, edge
-assert mpp.check_palette(PALETTE) == []  # put this in the project's tests
-
-mpp.lighten("#dd6692", 0.3)  # '#efb5ca': HLS lightness times 1.3
-mpp.darken("#006d2c", 0.25)  # '#005221': HLS lightness times 0.75
-mpp.contrast_ratio("#4f9d58", alpha=mpp.LINE_ALPHA)  # 3.11: WCAG contrast on white
-```
-
-- `lighten(color, amount=0.4)` and `darken(color, amount=0.3)` multiply the HLS lightness by
-  `1 + amount` or `1 - amount` and return a lowercase `#rrggbb`. Use them to derive a further
-  member of a hue family instead of adding a new color.
-- `relative_luminance(color)` is the WCAG relative luminance, and
-  `contrast_ratio(color, background="white", *, alpha=1.0)` the WCAG contrast ratio of `color`
-  drawn at `alpha` over `background`.
-- `check_palette(palette, *, min_edge_contrast=3.0, alpha=LINE_ALPHA, floors=None)` returns one
-  message per violation and an empty list for a sound palette: an edge that is not darker than its
-  fill, two roles that share an edge color, or an edge whose contrast on white, drawn at `alpha`,
-  is below `min_edge_contrast` (3 by default). `floors={"role": 1.8}` gives a lighter warm hue (a
-  yellow, say) its own floor.
-
-### Alpha and line constants
-
-| Constant | Value | Use |
-| --- | --- | --- |
-| `SCATTER_ALPHA` | `0.6` | Scatter dots |
-| `BAND_ALPHA` | `0.5` | Mean +/- SEM bands, confidence bands and the fill of `plot_distribution` |
-| `LINE_ALPHA` | `0.95` | Curves |
-| `REFERENCE_LINE` | `{"color": "0.55", "linestyle": "--", "linewidth": 0.8}` | Reference and threshold lines: `ax.axhline(1.0, **mpp.REFERENCE_LINE)` |
-| `SECONDARY_LINESTYLE` | `(0, (4, 2))` | The dash pattern of a second variable within one hue |

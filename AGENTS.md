@@ -146,7 +146,7 @@ Do not commit or push if either fails. Fix issues first.
   - `styles_demo.py` writes `default_style`, which shows Matplotlib's defaults, and the five
     `graphpadprism_*` figures in the GraphPadPrism style.
   - `personal_demo.py` writes the five `personal_*` figures in the Personal style.
-  - `palettes_demo.py` writes the eight palette figures (`all_palettes`, `color_families`,
+  - `palettes_demo.py` writes the nine palette figures (`color_pairs`, `all_palettes`, `color_families`,
     `get_colors_demo`, `custom_multiline`, `dusk_hbar`, `spring_area`, `candy_pie`,
     `scatter_comparison`) in the Personal style.
   - Each `showcase_<name>.py` writes one figure, `showcase_<name>`: a multi-panel figure, 7 in wide
@@ -163,7 +163,9 @@ Do not commit or push if either fails. Fix issues first.
 - Use white backgrounds and flat, light pastel fills for the gallery. Start with the color
   pairs in `examples/scripts/_common.py`. Keep large areas soft and reserve stronger hues for lines,
   small marks and selected highlights. Use shape, line style or position to distinguish series
-  in grayscale.
+  in grayscale. Compare revisions on identical data at the same size. Check the fills at
+  their actual opacity in both sparse and dense plots. Keep project-specific references out
+  of the packaged guide and use the gallery as the shared visual reference.
 - Lay figures out in round inches: the figure size, each axes' position and size (the axis
   lengths), and the anchors of legends and figure titles lie on a 0.05 in grid, mostly on
   multiples of 0.1, 0.25, 0.5 or 1 in. Place them with `grid_inches`, `add_axes_inches`,
@@ -191,13 +193,15 @@ Do not commit or push if either fails. Fix issues first.
   showcase scripts and then `readme_banner.py`, and commit all three formats. A showcase PNG stays
   under 2.5 MB, its SVG under 2.5 MB and its PDF under 1.5 MB: marks by the thousand and images are
   rasterized, while axes and text stay vector.
-- `docs/gallery.md` shows the gallery images, `docs/colors.md` the palette swatches and the
+- `docs/gallery.md` shows the gallery images, `docs/colors.md` the color pairs, palette swatches and the
   `get_colors` figure, and `README.md` a selection, each at 100 pixels per inch of figure width (a
   showcase figure at 700). The banner alone is shown at the full width of the page; it links to the
   gallery. A showcase figure is listed in `docs/gallery.md` with its alt text, a caption that says
   whether its data are computed or simulated, and a link to its script. `README.md` names the number
   of Personal figures in the alt text of the banner and in the lines around it. An image shown in
   both `README.md` and a docs page has the same alt text and width in both, so change them together.
+  Check the rendered pages at desktop and phone widths. The banner should make the shapes
+  recognizable at a glance. Keep the individual plots large enough to read on the gallery page.
 
 ## Agent Skill, Rules and Style Guide
 

@@ -7,6 +7,17 @@ inches from the figure's lower-left corner, so the x- and y-axes are exactly as 
 keep their place when the figure is resized and at any dpi, and because the styles do not crop
 saved figures, the saved file has exactly the figure's size.
 
+## Choosing a panel layout
+
+Decide which comparison the reader should see first. When one panel carries the main
+result, give it more space and align the supporting plots with the quantities they share.
+The [graphene figure](gallery.md#graphene-bands) gives the surfaces the largest panel and
+aligns the three lower plots on one energy axis. For equally important groups, use
+[small multiples](gallery.md#personal-style) with equal axis lengths and limits.
+
+Check the layout at its final width. Move the legend or stack panels if labels crowd
+the data. A thumbnail can show the overall pattern, with a link to the readable SVG.
+
 ## Axes, legends, and titles
 
 ```python

@@ -19,6 +19,29 @@ SCRIPTS = ROOT / "examples/scripts"
 ASSETS = ROOT / "examples/assets"
 
 
+def test_color_pairs_show_the_gallery_colors_at_their_actual_opacity(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.syspath_prepend(str(SCRIPTS))
+    pairs = import_module("_common").SHOWCASE_PAIRS
+    assert not mpp.check_palette(pairs)
+    root = ET.parse(ASSETS / "color_pairs.svg")
+    styles = [
+        dict(item.split(": ", 1) for item in node.attrib["style"].split("; "))
+        for node in root.iter()
+        if "style" in node.attrib
+    ]
+    for fill, edge in pairs.values():
+        bands = [s for s in styles if s.get("fill") == fill]
+        lines = [s for s in styles if s.get("stroke") == edge]
+        assert any(float(s.get("fill-opacity", 1)) == mpp.BAND_ALPHA for s in bands)
+        assert any(float(s.get("stroke-opacity", 1)) == mpp.LINE_ALPHA for s in lines)
+        assert {float(s.get("fill-opacity", 1)) for s in bands if s.get("stroke") == edge} == {
+            mpp.SCATTER_ALPHA,
+            1,
+        }
+
+
 def test_pastel_outlines_preserve_hue_and_saturation(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.syspath_prepend(str(SCRIPTS))
     common = import_module("_common")

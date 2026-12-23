@@ -7,7 +7,7 @@
 ## Showcase
 
 Ten figures in the Personal style, each 7 inches wide. The scripts use
-[shared color pairs](../examples/scripts/_common.py) for lines and fills and choose a separate scale
+[shared color pairs](colors.md#color-pairs) for lines and fills and choose a separate scale
 for each heat map. [Run a script](#regenerating-the-images) to compute or simulate the data,
 draw the panels and check the result with [`assert_figure`](checking.md).
 

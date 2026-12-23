@@ -10,8 +10,8 @@ stands on its own.
   axes of a plot Prism-like ticks and ends each axis on a major tick.
 - [Layout in inches](layout.md): axes, legends, and figure titles placed in inches, grids of
   panels built from axis lengths, journal figure sizes, shared labels, margins, and colorbars.
-- [Colors](colors.md): the 25 palettes, the colormap families, color cycles and `get_colors`, and
-  the color pairs, contrast checks, and alpha and line constants of the Personal style.
+- [Colors](colors.md) shows six fill and edge pairs on bands, scatter points and bars, with
+  contrast checks, 25 palettes, six colormap families, color cycles and `get_colors`.
 - [Plot helpers](plots.md): mean +/- SEM bands, binned distributions, significance stars, and
   boxed axes.
 - [Saving figures](saving.md): `save_figure`, which writes PNG, PDF, and SVG at the figure's exact

@@ -4,10 +4,12 @@ from collections.abc import Mapping, Sequence
 
 import matplotlib.pyplot as plt
 import numpy as np
-from _common import PERSONAL, pastel_edge, require_arial, save
+from _common import PERSONAL, SHOWCASE_PAIRS, pastel_edge, require_arial, save
 from matplotlib.figure import Figure
+from matplotlib.patches import Rectangle
 from matplotlib.ticker import NullLocator
 
+import mplplots as mpp
 import mplplots.palettes as palettes
 from mplplots.palettes import (
     BLUES,
@@ -23,6 +25,59 @@ from mplplots.utils import add_axes_inches, auto_ticks, legend_inches, suptitle_
 
 require_arial()
 plt.style.use(PERSONAL)
+
+
+def color_pairs() -> Figure:
+    """Compare the same six pairs as opaque swatches, bands, points and bars."""
+    if problems := mpp.check_palette(SHOWCASE_PAIRS):
+        raise ValueError("\n".join(problems))
+
+    fig = plt.figure(figsize=(7, 2.8))
+    ax = add_axes_inches(fig, 0.05, 0.05, 6.9, 2.7)
+    ax.set(xlim=(0, 6.9), ylim=(0, 2.7))  # coordinates in inches
+    ax.set_axis_off()
+    ax.text(0.05, 2.55, "Hue", va="center")
+    headings = {1.2: "Fill", 2.25: "Edge", 3.65: "Line and band", 5.1: "Points", 6.3: "Bars"}
+    for center, heading in headings.items():
+        ax.text(center, 2.55, heading, ha="center", va="center")
+
+    # Keep the marks identical across rows so only the color changes.
+    t = np.linspace(0, 1, 65)
+    curve = 0.07 * np.sin(2 * np.pi * (t - 0.34))
+    band = 0.055 + 0.025 * np.sin(np.pi * t)
+    offsets = np.array([-0.02, 0.06, 0.01, -0.06, 0.02, 0.065, 0.01])
+    for row, (name, pair) in enumerate(SHOWCASE_PAIRS.items()):
+        y = 2.2 - 0.4 * row
+        ax.text(0.05, y, name, va="center")
+        ax.add_patch(Rectangle((0.75, y - 0.14), 0.9, 0.28, facecolor=pair.fill, edgecolor="none"))
+        ax.text(1.2, y, pair.fill, ha="center", va="center")
+        ax.text(2.25, y, pair.edge, ha="center", va="center")
+        ax.plot([1.85, 2.65], [y - 0.1] * 2, color=pair.edge, linewidth=1.6)
+        mpp.plot_mean_sem(ax, 3 + 1.3 * t, y + curve, band, fill=pair.fill, edge=pair.edge)
+        ax.scatter(
+            5.1 + 0.135 * np.arange(-3, 4),
+            y + offsets,
+            s=22,
+            linewidths=0.5,
+            facecolor=pair.fill,
+            edgecolor=pair.edge,
+            alpha=mpp.SCATTER_ALPHA,
+        )
+        ax.bar(
+            [6, 6.2, 6.4, 6.6],
+            [0.09, 0.18, 0.14, 0.24],
+            width=0.15,
+            bottom=y - 0.12,
+            facecolor=pair.fill,
+            edgecolor=pair.edge,
+            linewidth=0.6,
+        )
+    return fig
+
+
+sample = color_pairs()
+mpp.assert_figure(sample, warnings_as_errors=True)
+save(sample, "color_pairs")
 
 
 def swatches(
