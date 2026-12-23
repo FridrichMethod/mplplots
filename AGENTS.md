@@ -54,7 +54,7 @@ Do not commit or push if either fails. Fix issues first.
 
 ## Documentation
 
-- `README.md` showcases only Personal. It leads with the banner and four Personal figures,
+- `README.md` showcases only Personal. It leads with the logo, banner and four Personal figures,
   followed by installation, a quick start and a feature table linking to `docs/`. Keep
   GraphPadPrism examples and comparisons in the reference documentation.
   Details belong in `docs/`, and the README links to them. The reference documentation lives in
@@ -141,8 +141,8 @@ Do not commit or push if either fails. Fix issues first.
 
 ## Rendering Figures
 
-- The three demo scripts, the showcase scripts and `readme_banner.py` in `examples/scripts/`
-  write the images for `README.md` and `docs/` to `examples/assets/`. Embed the SVGs in both.
+- The scripts in `examples/scripts/` write the images for `README.md` and `docs/` to
+  `examples/assets/`. Embed the SVGs in both.
   - `styles_demo.py` writes `default_style`, which shows Matplotlib's defaults, and the five
     `graphpadprism_*` figures in the GraphPadPrism style.
   - `personal_demo.py` writes the five `personal_*` figures in the Personal style.
@@ -156,6 +156,8 @@ Do not commit or push if either fails. Fix issues first.
     and Matplotlib and runs in about a minute; the module docstring says how the data are made.
     Labels name no real gene, protein, drug, cohort or data set. A seed or an example that was
     chosen is said to be chosen, in the script and in the caption.
+  - `readme_logo.py` draws the README logo as paths. Keep `mplplots` as its alt text in
+    the main heading and check the lettering on both light and dark backgrounds.
   - Run `readme_banner.py` after the showcase scripts. It assembles the Personal SVGs on
     white in rows of three or four. Keep paths as vectors and resize only the embedded
     images inside the banner. The script uses `rsvg-convert` for the companion PDF and
@@ -187,12 +189,12 @@ Do not commit or push if either fails. Fix issues first.
   reproduces the files byte for byte.
 - Render with Matplotlib 3.11.2: another version writes its version string into every file. PNG and
   PDF bytes also depend on the installed Arial files and library versions, so on another machine
-  compare the SVGs to see which figures changed. Rendering needs Arial Regular and Italic installed,
-  and Arial Bold and Bold Italic for `styles_demo.py` and `showcase_seedlings.py`; the scripts exit
-  without them. After changing a style, the toolkit or a script, rerun the three demo scripts, the
-  showcase scripts and then `readme_banner.py`, and commit all three formats. A showcase PNG stays
-  under 2.5 MB, its SVG under 2.5 MB and its PDF under 1.5 MB: marks by the thousand and images are
-  rasterized, while axes and text stay vector.
+  compare the SVGs to see which figures changed. The demos and showcases need Arial Regular and
+  Italic. `styles_demo.py` and `showcase_seedlings.py` also need Arial Bold and Bold Italic.
+  After changing a style, the toolkit or a script, rerun the three demo scripts, the
+  showcase scripts, `readme_logo.py` and then `readme_banner.py`. Commit all three formats.
+  A showcase PNG stays under 2.5 MB, its SVG under 2.5 MB and its PDF under 1.5 MB.
+  Rasterize dense marks and images while keeping axes and text as vectors.
 - `docs/gallery.md` shows the gallery images, `docs/colors.md` the color pairs, palette swatches and the
   `get_colors` figure, and `README.md` a selection, each at 100 pixels per inch of figure width (a
   showcase figure at 700). The banner alone is shown at the full width of the page; it links to the

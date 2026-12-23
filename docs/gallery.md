@@ -414,10 +414,13 @@ python examples/scripts/styles_demo.py
 python examples/scripts/personal_demo.py
 python examples/scripts/palettes_demo.py
 for script in examples/scripts/showcase_*.py; do python "$script"; done
+python examples/scripts/readme_logo.py
 python examples/scripts/readme_banner.py
 ```
 
 Each showcase script computes its data, which can take about a minute and up to 3 GB of memory.
+[`readme_logo.py`](../examples/scripts/readme_logo.py) draws the three distributions and
+the lettering as paths. The [logo](../examples/assets/readme_logo.svg) needs no installed fonts.
 [`readme_banner.py`](../examples/scripts/readme_banner.py) arranges the ten Personal SVGs in
 three rows on white. It keeps the paths and resizes only the embedded images to fit each
 card. The banner PDF uses the same outlines as the SVG. Its PNG is 160 dpi.

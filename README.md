@@ -1,4 +1,6 @@
-<h1 align="center">mplplots</h1>
+<h1 align="center">
+  <img src="examples/assets/readme_logo.svg" alt="mplplots" width="350">
+</h1>
 
 <p align="center">
   <b>Publication figures in Matplotlib.</b><br>

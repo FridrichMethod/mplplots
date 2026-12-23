@@ -8,6 +8,8 @@ All notable changes to mplplots are recorded here. The format follows
 
 ### Added
 
+- The README opens with a vector logo drawn in Matplotlib. Its three stacked curves
+  use the gallery colors, and the lettering adapts to dark mode.
 - The Colors page shows six Personal fill and edge pairs on the same curves, bands,
   points and bars, with hex codes and guidance on adjusting the colors at print size.
 - `check_figure` warns about `rasterized-text` when a label, legend or axis would turn

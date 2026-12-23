@@ -129,6 +129,14 @@ def test_diffusion_snapshots_keep_vector_labels(
     assert "Diffusiontimet" in labels
 
 
+def test_readme_logo_uses_paths_without_external_fonts_or_images() -> None:
+    logo = ET.parse(ASSETS / "readme_logo.svg")
+    assert logo.findtext("{*}title") == "mplplots"
+    assert logo.find(".//{*}path") is not None
+    assert logo.find(".//{*}text") is None
+    assert logo.find(".//{*}image") is None
+
+
 def test_banner_fits_each_personal_showcase_once(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.syspath_prepend(str(SCRIPTS))
     banner = import_module("readme_banner")
@@ -204,6 +212,7 @@ def test_readme_shows_personal_and_matches_the_gallery() -> None:
     gallery = (ROOT / "docs/gallery.md").read_text(encoding="utf-8")
     featured = {name: (alt, width) for name, alt, width in image.findall(readme)}
     references = {name: (alt, width) for name, alt, width in image.findall(gallery)}
+    assert featured.pop("readme_logo") == ("mplplots", "350")
     assert "readme_banner" in featured
     assert sum(name.startswith("showcase_") for name in featured) == 4
     assert "showcase_seedlings" in references
