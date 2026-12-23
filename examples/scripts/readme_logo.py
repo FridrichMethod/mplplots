@@ -91,15 +91,13 @@ def draw_logo() -> Figure:
     ax = mpp.add_axes_inches(fig, 0, 0, WIDTH, HEIGHT)
     ax.set(xlim=(-6, 454), ylim=(84.5, -7.5))
     ax.set_axis_off()
-    ridges = [
-        (BLUE, contour((3, 36), (18, 36, 16, 5, 32, 5), (48, 5, 46, 36, 62, 36))),
-        (TEAL, contour((12, 54), (33, 54, 33, 21, 53, 21), (69, 21, 61, 54, 79, 54))),
-        (CORAL, contour((21, 72), (34, 72, 31, 43, 46, 43), (61, 43, 65, 72, 84, 72))),
-    ]
-    for pair, ridge in ridges:
+    # Translate the coral curve toward the blue peak, with teal exactly halfway.
+    ridge = contour((21, 72), (34, 72, 31, 43, 46, 43), (61, 43, 65, 72, 84, 72))
+    for steps, pair in ((2, BLUE), (1, TEAL), (0, CORAL)):
+        shift = Affine2D().translate(-7 * steps, -19 * steps)
         ax.add_patch(
             PathPatch(
-                ridge,
+                ridge.transformed(shift),
                 facecolor=pair.fill,
                 edgecolor=pair.edge,
                 linewidth=4 * POINTS_PER_UNIT,

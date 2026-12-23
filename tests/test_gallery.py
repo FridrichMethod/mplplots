@@ -137,6 +137,17 @@ def test_readme_logo_uses_paths_without_external_fonts_or_images() -> None:
     assert logo.find(".//{*}image") is None
 
 
+def test_logo_curves_are_evenly_offset(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.syspath_prepend(str(SCRIPTS))
+    mpp.use()
+    fig = import_module("readme_logo").draw_logo()
+    curves = [patch.get_path().vertices for patch in fig.axes[0].patches[:3]]
+    shifts = np.diff(curves, axis=0)
+    step = shifts[0, 0]
+    assert (step > 0).all()  # The logo's drawing coordinates increase right and down.
+    assert np.allclose(shifts, step)
+
+
 def test_banner_fits_each_personal_showcase_once(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.syspath_prepend(str(SCRIPTS))
     banner = import_module("readme_banner")
