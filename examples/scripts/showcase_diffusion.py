@@ -8,8 +8,8 @@ it on the way.
 
 - Top: the density of a five-mode mixture on the line, with ODE paths that start and SDE paths that
   end at evenly spaced quantiles, and the densities at both ends, whose fill is the color key.
-- Middle: samples of a two-arm spiral in the plane at the times of the ticks above, colored by the
-  arm they end in; the ODE row also shows streamlines of the score.
+- Middle: samples of a two-arm spiral in the plane at the times of the ticks above. Apricot
+  squares and lilac circles identify the arm they end in. The ODE row shows score streamlines.
 - Bottom, left to right: the information that the state at a time holds about the final mode of the
   line (solid) or arm of the spiral (dashed), in percent of the entropy of that outcome; the end of
   each path against its start; and the Wasserstein-1 distance of the sampled from the data density
@@ -22,7 +22,7 @@ from itertools import product
 
 import matplotlib.pyplot as plt
 import numpy as np
-from _common import PERSONAL, require_arial, save
+from _common import BLUE, CORAL, PERSONAL, require_arial, save
 from matplotlib.collections import LineCollection
 from matplotlib.colors import LinearSegmentedColormap, PowerNorm
 from matplotlib.figure import Figure
@@ -34,17 +34,18 @@ import mplplots as mpp
 
 type Array = NDArray[np.float64]
 
-# Roles of the house palette: one hue per sampler and one per spiral arm.
-ODE = mpp.ColorPair(fill="#f4c9bd", edge="#c8553d")
-SDE = mpp.ColorPair(fill="#c3d9ec", edge="#2f6fa8")
-ARM_A = mpp.ColorPair(fill="#f0dcae", edge="#b07d1a")
-ARM_B = mpp.ColorPair(fill="#efc6da", edge="#b8447a")
-NIGHT = "#0b1728"  # the zero of the density map and the ground of the film
-ODE_ON_NIGHT, ARM_B_ON_NIGHT = mpp.lighten(ODE.edge, 0.25), mpp.lighten(ARM_B.edge, 0.25)
+# One hue per sampler across the map and plots, plus two for the spiral arms.
+ODE = CORAL
+SDE = mpp.ColorPair(fill=BLUE.fill, edge="#2d6495")
+ARM_A = mpp.ColorPair(fill="#fac482", edge="#b86b28")
+ARM_B = mpp.ColorPair(fill="#a087d0", edge="#6c5aa6")
+# The map and its marginal profiles share a mint scale with white at zero density.
 DENSITY_MAP = LinearSegmentedColormap.from_list(
-    "density", [NIGHT, "#17395f", SDE.edge, "#4fa3b0", "#a9ddd0", "#f2fbf3"]
+    "density", ["white", "#f2fbf9", "#daefeb", "#bfe7dd", "#a1d7cb", "#82c9ba"]
 )
-FIELD = DENSITY_MAP(0.36)  # the streamlines of the score, darker than the dots
+OUTLINE = "#3e6b78"  # the two marginal densities
+FIELD = "#bed7e5"  # the streamlines of the score, paler than the points
+DIVIDER = "#d9e0e5"  # between the film frames
 DENSITY_MAX = 0.8
 DENSITY_NORM = PowerNorm(0.7, vmin=0.0, vmax=DENSITY_MAX)
 
@@ -232,20 +233,28 @@ def draw_map(fig: Figure, sde_paths: Array) -> None:
     ax.imshow(np.transpose(density), DENSITY_MAP, DENSITY_NORM, extent=extent, origin="lower")
     times = np.linspace(1.0, 0.0, len(sde_paths))
     lines = [np.column_stack([times, path]) for path in sde_paths.T]
-    sde = ax.add_collection(LineCollection(lines, colors=SDE.fill, linewidths=0.45, alpha=0.7))
+    sde = ax.add_collection(LineCollection(lines, colors=SDE.edge, linewidths=0.55))
     starts = np.interp((np.arange(7) + 0.5) / 7, normal_cdf(GRID), GRID)
     paths = run_ode(LINE, starts[:, None], 200)[:, :, 0]
-    casing = [Stroke(linewidth=1.9, foreground=NIGHT), Normal()]
+    # A narrow white edge separates the smooth paths from the many crossings.
+    casing = [Stroke(linewidth=2.2, foreground="white"), Normal()]
     times = np.linspace(1.0, 0.0, len(paths))
-    ode = ax.plot(times, paths, color=ODE_ON_NIGHT, linewidth=1.2, path_effects=casing)
+    ode = ax.plot(times, paths, color=ODE.edge, linewidth=1.2, path_effects=casing)
     ax.set(xlim=(1.0, 0.0), ylim=(-X_MAX, X_MAX), aspect="auto")
     ax.xaxis.set_major_locator(MultipleLocator(0.2))
     ax.tick_params(labelbottom=False)  # the film below carries the labels
     ax.yaxis.set_visible(False)
     ax.spines["left"].set_visible(False)
-    colors, labels = [ODE_ON_NIGHT, SDE.fill], ["Probability flow ODE", "Reverse SDE"]
+    labels = ["Probability flow ODE (smooth)", "Reverse SDE (jagged)"]
     corner = MAP_LEFT + 0.05, MAP_BOTTOM + MAP_HEIGHT - 0.05
-    mpp.legend_inches(ax, *corner, handles=[ode[0], sde], labels=labels, labelcolor=colors)
+    mpp.legend_inches(
+        ax,
+        *corner,
+        handles=[ode[0], sde],
+        labels=labels,
+        labelcolor=[ODE.edge, SDE.edge],
+        handlelength=1.6,
+    )
 
 
 def draw_profile(fig: Figure, t: float) -> None:
@@ -256,7 +265,7 @@ def draw_profile(fig: Figure, t: float) -> None:
     levels, extent = np.linspace(0.0, DENSITY_MAX, 256), (0.0, DENSITY_MAX, -X_MAX, X_MAX)
     ramp = ax.imshow(levels[None], DENSITY_MAP, DENSITY_NORM, extent=extent, aspect="auto")
     density = LINE.density(x[:, None], t)
-    (outline,) = ax.fill(density, x, facecolor="none", edgecolor=NIGHT, linewidth=1.0)
+    (outline,) = ax.fill(density, x, facecolor="none", edgecolor=OUTLINE, linewidth=0.9)
     ramp.set_clip_path(outline)
     ax.set(xlim=(DENSITY_MAX, 0.0) if t else (0.0, DENSITY_MAX), ylim=(-X_MAX, X_MAX))
     ax.xaxis.set_visible(False)
@@ -279,20 +288,25 @@ def draw_film(fig: Figure, name: str, pair: mpp.ColorPair, bottom: float, states
     angles = 2.0 * np.pi * (np.arange(18) + 0.5) / 18
     ring = 0.95 * np.stack([PLANE[0] * np.cos(angles), PLANE[1] * np.sin(angles)], axis=1)
     in_first = SPIRAL.posterior(states[-1], 0.0)[:, :36].sum(axis=1) > 0.5
-    colors = (ARM_A.fill, in_first), (ARM_B_ON_NIGHT, ~in_first)
+    # Similar marker areas, with a second cue for the arms in a grayscale print (C6).
+    arms = (ARM_A.fill, in_first, "s", 1.2), (ARM_B.fill, ~in_first, "o", 1.35)
     for t in FILM_TIMES:
         left = MAP_LEFT + (1.0 - t) * MAP_WIDTH - FILM_WIDTH / 2
         ax = mpp.add_axes_inches(fig, left, bottom, FILM_WIDTH, FILM_HEIGHT)
-        ax.set_facecolor(NIGHT)
-        ax.set_rasterization_zorder(4.0)  # the whole panel is one image (L11)
+        ax.set_facecolor("white")
+        # Rasterize the field and all particle batches together. Keep the sampler names,
+        # time ticks and shared axis label above that layer in the PDF and SVG (L11).
+        ax.set_rasterization_zorder(4.0)
+        ax.xaxis.set_zorder(5)
+        ax.yaxis.set_zorder(5)
         if name == "ODE":  # the flow follows the score; the SDE row would repeat it
             u, v = SPIRAL.score(nodes, t).T.reshape(2, y.size, x.size)
             ax.streamplot(x, y, u, v, color=FIELD, linewidth=0.4, arrowsize=0.3, start_points=ring)
         points = states[round((1.0 - t) * (len(states) - 1))]
         # Ten batches of each arm in turns, so that neither arm hides the other.
-        for k, (color, arm) in product(range(10), colors):
+        for k, (color, arm, marker, size) in product(range(10), arms):
             dots = points[arm][k::10].T
-            ax.plot(*dots, "o", mfc=color, mew=0.0, ms=1.0, zorder=3)
+            ax.plot(*dots, marker, mfc=color, mew=0.0, ms=size, zorder=3)
         ax.set(xlim=(x[0], x[-1]), ylim=(y[0], y[-1]), xticks=[], yticks=[])
         ax.spines[:].set_visible(False)
         if t == FILM_TIMES[0]:
@@ -301,6 +315,19 @@ def draw_film(fig: Figure, name: str, pair: mpp.ColorPair, bottom: float, states
             ax.set_xticks([0.0], [f"{t:.1f}"])
             center = (MAP_LEFT + MAP_WIDTH / 2 - left) / FILM_WIDTH
             ax.set_xlabel("Diffusion time $t$" if t == 0.6 else "", x=center)
+
+
+def separate_frames(fig: Figure) -> None:
+    """Place light dividers in the gaps between the white snapshots, in inches."""
+    centers = MAP_LEFT + (1.0 - np.array(FILM_TIMES)) * MAP_WIDTH
+    halfway = (ODE_BOTTOM + SDE_BOTTOM + FILM_HEIGHT) / 2
+    dividers = [
+        [(x, SDE_BOTTOM), (x, ODE_BOTTOM + FILM_HEIGHT)] for x in (centers[:-1] + centers[1:]) / 2
+    ]
+    ends = centers[0] - FILM_WIDTH / 2, centers[-1] + FILM_WIDTH / 2
+    dividers.append([(x, halfway) for x in ends])
+    lines = LineCollection(dividers, colors=DIVIDER, linewidths=0.6, transform=fig.dpi_scale_trans)
+    fig.add_artist(lines)
 
 
 def draw_information(fig: Figure) -> None:
@@ -324,7 +351,9 @@ def draw_information(fig: Figure) -> None:
 def draw_transport(fig: Figure, start: Array, end: Array) -> None:
     """Draw the end of each path against its start: a map for the ODE, a cloud for the SDE."""
     ax = mpp.add_axes_inches(fig, ROW_LEFTS[1], ROW_BOTTOM, ROW_WIDTH, ROW_HEIGHT)
-    ax.plot(start, end, "o", mfc=SDE.edge, mew=0.0, markersize=1.7, alpha=0.45, rasterized=True)
+    ax.plot(
+        start, end, "o", mfc=SDE.edge, mew=0.0, ms=1.6, alpha=mpp.SCATTER_ALPHA, rasterized=True
+    )
     # The flow keeps the order of the points, so it maps each quantile to the same quantile.
     ends = np.interp(normal_cdf(GRID), LINE.cdf(GRID, 0.0), GRID)
     ax.plot(GRID, ends, color=ODE.edge, linewidth=1.8)
@@ -378,6 +407,7 @@ def main() -> None:
     draw_profile(fig, 0.0)
     draw_film(fig, "ODE", ODE, ODE_BOTTOM, ode_states)
     draw_film(fig, "SDE", SDE, SDE_BOTTOM, sde_states)
+    separate_frames(fig)
     draw_information(fig)
     draw_transport(fig, line_paths[0], line_paths[-1])
     draw_convergence(fig)

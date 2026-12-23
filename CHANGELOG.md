@@ -17,6 +17,11 @@ All notable changes to mplplots are recorded here. The format follows
   carry are in `docs/`: how to install the agent skill in `docs/coding-agents.md`, and where the
   names are imported from in `docs/README.md`.
 
+### Fixed
+
+- The diffusion example keeps the sampler names, time labels and ticks on its two rows of
+  snapshots as vector elements in PDF and SVG.
+
 ### Removed
 
 - The standalone `install_skill.py` no longer looks for a copy of the skill in
