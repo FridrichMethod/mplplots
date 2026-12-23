@@ -6,6 +6,14 @@ All notable changes to mplplots are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-22
+
+This is the first mplplots release on PyPI. Install it with `python -m pip install mplplots`.
+The gallery uses softer colors and shows SVGs. Existing figures look the same as in 0.7.0
+because the packaged styles and palettes are unchanged. A new warning flags text that would
+be rasterized in PDF or SVG, so `assert_figure` with `warnings_as_errors=True` can reject a
+figure that passed in 0.7.0.
+
 ### Added
 
 - The PyPI project description includes a runnable example, the gallery banner and links
@@ -371,7 +379,8 @@ Untagged initial version: the GraphPadPrism style (`STYLE_PATH`, `prism_style`),
 in `mplplots.palettes` (`PALETTES`, `set_palette`, `get_colors`), `auto_ticks`, and
 `add_custom_fonts`.
 
-[Unreleased]: https://github.com/FridrichMethod/mplplots/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/FridrichMethod/mplplots/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/FridrichMethod/mplplots/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/FridrichMethod/mplplots/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/FridrichMethod/mplplots/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/FridrichMethod/mplplots/compare/v0.4.0...v0.5.0

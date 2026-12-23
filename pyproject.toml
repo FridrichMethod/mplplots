@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mplplots"
-version = "0.7.0"
+version = "0.8.0"
 description = "Matplotlib styles, layouts in inches, and reproducible export for publication figures"
 authors = [{ name = "Zhaoyang Li", email = "zhaoyangli@stanford.edu" }]
 license = "MIT"

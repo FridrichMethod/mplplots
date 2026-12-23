@@ -68,11 +68,13 @@ shown here keep the axes and labels sharp as you zoom.
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT"></a>
 
 ```bash
-pip install git+https://github.com/FridrichMethod/mplplots.git
+python -m pip install mplplots
 ```
 
-Requires Python 3.12+ and Matplotlib 3.8.1+. Install from GitHub. To pin the latest
-[release](CHANGELOG.md), use `pip install git+https://github.com/FridrichMethod/mplplots.git@v0.7.0`.
+The [PyPI package](https://pypi.org/project/mplplots/) requires Python 3.12+ and Matplotlib
+3.8.1+. To install the latest [release](CHANGELOG.md) from its GitHub tag, use
+`pip install git+https://github.com/FridrichMethod/mplplots.git@v0.8.0`.
+
 The Personal style falls back to a similar font if [Arial](docs/styles.md#fonts) is missing.
 [Running the gallery scripts](docs/gallery.md#regenerating-the-images) requires Arial and a
 checkout of the repository.
