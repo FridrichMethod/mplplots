@@ -14,7 +14,23 @@
         "no fontsize or fontweight argument appears",
         "assert_figure is called, and every ignore or allow_* argument has a reason beside it",
         "save_figure writes PNG, PDF and SVG and a caption that says the band is 1 SEM and gives n",
+        "the plot-only request produces no extra README or permanent preview files",
         "check_figure on each saved figure reports no error"
+      ]
+    },
+    {
+      "id": "gallery-preview",
+      "prompt": "Please plot the mean and SEM of each condition in data/kinetics.csv for a single-column paper figure. I'd like the light, fresh look of our other figures on white. Keep the Wild type color we already use in scripts/palette.py. Put the plotting code in scripts/, the exports in assets/ and show the figure in a short README.md with a link to the script.",
+      "files": ["data/kinetics.csv", "scripts/palette.py"],
+      "expected_output": "A single-column plot using the existing role color and compatible new pairs, plus a README that displays the exported SVG directly and links the plotting script.",
+      "assertions": [
+        "the original Wild type fill and edge are preserved and read from the project palette",
+        "the other conditions use distinct light fills with readable edges on white, and the three curves remain identifiable without color",
+        "the project palette passes check_palette without lowering the contrast floor",
+        "a script under scripts/ reproduces the 3.5 in figure from the supplied data",
+        "assets/ contains matching PNG at 600 dpi, PDF and SVG files, plus a caption naming 1 SEM and four replicates per condition and time",
+        "the README embeds the SVG and links to the plotting script using valid relative paths",
+        "the exported SVG retains vector axes and labels, and the saved plot is legible at its intended size"
       ]
     },
     {
@@ -26,6 +42,7 @@
         "each color bar is drawn into a cax placed in inches, not with fig.colorbar(ax=...)",
         "each color bar outline is 0.6 pt wide",
         "the 20,000-point scatter is drawn with rasterized=True and is not subsampled",
+        "the exported SVG keeps the axes, sample names and color bar labels as vectors above the raster data layers",
         "the sample names keep the style's font size",
         "the figure's colors come from color maps, and no palette module or check_palette test is added for them",
         "check_figure on each saved figure reports no error and no text-overlap warning"

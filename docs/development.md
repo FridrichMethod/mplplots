@@ -17,3 +17,20 @@ pytest
 Both checks must pass before you commit. CI runs them on Python 3.12 and 3.13 for pushes and pull
 requests to `main`, and runs the tests once more against the oldest supported versions (Python
 3.12 with Matplotlib 3.8.1). Agent and contributor conventions are in [`AGENTS.md`](../AGENTS.md).
+
+## Trying a skill change
+
+Use [the evaluation cases](../evals/evals.json) to try the installed skill in small projects.
+The runner also needs pandas, seaborn and Plotly. For example, the `gallery-preview` case
+tests whether the agent reuses a project's existing color and displays the exported SVG.
+
+```bash
+trial="$(mktemp -d)/project"
+python evals/cases.py setup gallery-preview "$trial"
+```
+
+Give the printed request to a fresh agent in that project, with no personal mplplots skill
+loaded. For a baseline, run the setup command again with `--no-skill` and a new directory.
+After inspecting the generated code, run `python evals/cases.py score "$trial"`. It reruns
+scripts and tests, checks live figures and lists outputs. Compare the figures at print
+width, zoom in on the SVG and review the remaining assertions against the agent's reply.

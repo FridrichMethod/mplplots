@@ -229,7 +229,11 @@ def score(project: Path) -> int:
     outputs = sorted(
         str(path.relative_to(project))
         for path in project.rglob("*")
-        if path.suffix in {".png", ".pdf", ".svg", ".html"} or path.name.endswith("_caption.txt")
+        if (
+            path.suffix in {".png", ".pdf", ".svg", ".html", ".md"}
+            or path.name.endswith("_caption.txt")
+        )
+        and not any(part.startswith(".") for part in path.relative_to(project).parts)
     )
     print("== outputs:", ", ".join(outputs) or "none")
     return failures

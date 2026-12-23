@@ -15,6 +15,9 @@ All notable changes to mplplots are recorded here. The format follows
 
 ### Changed
 
+- The mplplots skill, project rules and Personal guide explain how to adapt a reference
+  palette, keep existing role colors, check plots at print size and embed the exported
+  SVG in documentation while retaining the PNG and PDF.
 - Example scripts live in `examples/scripts/` and write their figures to `examples/assets/`.
 - The README and documentation display SVGs. The banner combines ten Personal showcase SVGs
   in three rows on white and also comes as a PDF and 160 dpi PNG.

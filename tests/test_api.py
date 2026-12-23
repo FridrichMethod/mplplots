@@ -1,6 +1,7 @@
 import re
 import subprocess
 import sys
+from importlib import import_module
 from importlib.resources import files
 from pathlib import Path
 from types import ModuleType
@@ -91,7 +92,11 @@ def run_documented_examples(document: str, namespace: dict[str, object]) -> None
 
 def test_style_guide_examples_run_in_order(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
-    run_documented_examples("references/style-guide.md", {"plt": plt, "np": np, "mpp": mpp})
+    namespace: dict[str, object] = {"plt": plt, "np": np, "mpp": mpp}
+    run_documented_examples("references/style-guide.md", namespace)
+    # The installed guide travels without the gallery. Keep the illustrated pairs in sync.
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "examples/scripts"))
+    assert namespace["SWATCHES"] == import_module("_common").SHOWCASE_PAIRS
 
 
 @pytest.mark.parametrize("page", ["colors.md", "saving.md"])

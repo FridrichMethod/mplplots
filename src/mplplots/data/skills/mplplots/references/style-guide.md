@@ -7,6 +7,10 @@ value, from fonts and line widths to export settings (`mplplots styles` prints i
 Every `python` block below runs as written, in order, in one session that starts with
 `import matplotlib.pyplot as plt`, `import numpy as np` and `import mplplots as mpp`.
 
+[Typography](#typography) | [Marks](#lines-and-marks) | [Color](#color) |
+[Layout](#layout-and-size) | [Statistics](#statistics) | [Export](#export) | [Checks](#checking-a-figure) |
+[Example palette](#a-project-palette) | [Checklist](#checklist)
+
 ## Applying the style
 
 Apply the style once, before the first figure is created, and save each figure while the style is
@@ -156,10 +160,13 @@ ax.set(xlabel="Measured (a.u.)", ylabel="Predicted (a.u.)")
 mpp.assert_figure(fig)
 plt.close(fig)
 
+from matplotlib.colors import LinearSegmentedColormap
+
 fig, (ax, cax) = mpp.grid_inches(1, 2, width=[2.0, 0.1], height=2.0, wspace=0.1, right=0.6)
 cloud = rng.normal(0.0, 1.5, (2, 5000))
 dense = {"s": 4, "linewidths": 0, "rasterized": True}  # one image in the PDF and SVG (L11)
-points = ax.scatter(*cloud, c=np.hypot(*cloud), **dense)
+distance = LinearSegmentedColormap.from_list("distance", ["#bde8e0", "#83b4df", "#6d5ca8"], N=65)
+points = ax.scatter(*cloud, c=np.hypot(*cloud), cmap=distance, **dense)
 mpp.auto_ticks(ax, left=-6.0, right=6.0, bottom=-6.0, top=6.0)
 ax.set(xlabel="Component 1", ylabel="Component 2")
 colorbar = fig.colorbar(points, cax=cax)  # in its own 0.1 in wide axes (L10)
@@ -172,14 +179,17 @@ plt.close(fig)
 
 ## Color
 
-- **C1.** A project defines one palette module that maps each role to a `ColorPair(fill, edge)`.
-  Figure code takes colors from it, never from Matplotlib's default cycle, which the style
-  keeps: a curve drawn without a color gets a cycle color, and `check_figure` reports it. A
-  figure whose colors all come from a color map (C8) takes none from the palette, and a project
-  whose figures are all such needs no palette module.
-- **C2.** The edge carries identity: lines, marker edges, bar borders. The fill is its pale
-  partner, drawn under alpha in bands, distribution fills and scatter faces, and opaque in bars.
-  An edge is darker than its fill.
+Start with white figure and axes backgrounds and flat, light pastel fills. A large area of
+color attracts attention even when pale. Let panel size, position and a few strong strokes
+lead the eye. Keep variations in shading for quantities the reader should interpret.
+
+- **C1.** Reuse one project palette module mapping roles to `ColorPair(fill, edge)`. In a
+  new project, start with [a project palette](#a-project-palette) and a `check_palette`
+  test. Personal leaves the color cycle alone, so set colors explicitly. A figure that uses
+  only colormaps (C8) needs no named pairs or palette module.
+- **C2.** Use the edge for lines, marker edges and bar borders. Its lighter partner fills bands,
+  distributions and points under alpha, and bars at full opacity. A neutral gray can mark a
+  reference. Keep a clear hue in the other fills and an edge darker than each fill.
 - **C3.** Alphas: `SCATTER_ALPHA` 0.6 for dots; `BAND_ALPHA` 0.5 for mean +/- SEM and confidence
   bands and the fill of `plot_distribution`; `LINE_ALPHA` 0.95 for curves. Judge a fill at its
   alpha: one that looks right at full opacity can vanish at 0.5.
@@ -192,15 +202,54 @@ plt.close(fig)
 - **C6.** Series that share an axis stay distinguishable without color: keep a marker, line
   style, hatch, direct label or position cue. Grayscale prints and color-vision deficiency
   remove hue first. A third line style is `":"`: the short legend key draws `"-."` without its dot.
-- **C7.** An edge drawn at `LINE_ALPHA` on white has a contrast ratio of at least 3. A lighter
-  warm hue (yellow, orange) is a per-role exception with its own floor and a non-color cue
-  (`check_palette(floors=...)`). The ratio is a screening floor, not a replacement for looking
-  at the thin lines at print size.
-- **C8.** An identity hue anchors a color map only when that end of the map denotes the
-  identity, and the label or caption states the direction. A magnitude uses its own sequential
-  map (the style's default, `viridis`) or diverging map (`RdBu_r` for values around zero).
+- **C7.** An edge drawn at `LINE_ALPHA` on white has a contrast ratio of at least 3. Check
+  thin lines at print size as well. First try a darker edge if the ratio falls short.
+  A required light warm edge can have a documented, role-specific exception with its own
+  floor (`check_palette(floors=...)`) and a non-color cue.
+- **C8.** A magnitude uses its own sequential colormap (such as the default `viridis`).
+  For deviations around a meaningful center use a diverging map, such as `RdBu_r`, with
+  the center mapped to its midpoint. Check the lightness order along each side in grayscale.
+  Use an identity hue at an endpoint only when it denotes that identity and the label or
+  caption explains the direction.
 - **C9.** A role keeps its color in every figure of a project, and a hue is not reused for an
   unrelated role within a figure.
+
+### Comparing color choices
+
+Use a reference for the balance of light fills, neutral space and stronger edges. Keep
+the project's role assignments unless asked to change them. Compare alternatives on the
+same data, axes and scales at the same size. Check both a sparse panel and the densest one.
+
+| What you see | What to adjust |
+| --- | --- |
+| Several groups read as gray | Choose more distinct hues at a similar lightness. Keep gray for a neutral role. |
+| Bright blocks compete with the data | Soften the largest fills first. Keep the colors of fine strokes strong enough to read. |
+| A band fades into white | Judge the fill at `BAND_ALPHA` and adjust the fill alone. |
+| Two curves merge in grayscale | Add direct labels, dashes or distinct markers. Match the legend keys to the marks. |
+
+For continuous data, preserve the project's scale and limits when restyling. When designing
+a new scale, check the actual colors after rounding to 8-bit RGB. The distance map above
+darkens as values increase. For signed values with symmetric limits, the example below
+puts white at zero. A contour, sign label or another cue can distinguish the two sides
+when hue is lost in grayscale (C6, C8).
+
+```python
+signed = LinearSegmentedColormap.from_list(
+    "signed", ["#6c9dcd", "#b9d9f2", "white", "#f6c6bd", "#d78380"], N=65
+)
+
+
+def luminance_steps(cmap: LinearSegmentedColormap) -> np.ndarray:
+    """Return the changes in relative luminance between adjacent 8-bit colors."""
+    rgb = np.round(255 * cmap(np.arange(cmap.N))[:, :3]) / 255
+    return np.diff([mpp.relative_luminance(color) for color in rgb])
+
+
+assert (luminance_steps(distance) < 0).all()
+steps = luminance_steps(signed)
+mid = signed.N // 2
+assert (steps[:mid] > 0).all() and (steps[mid:] < 0).all()
+```
 
 ```python
 profiles = 1.0 + 0.5 * np.sin(x) + np.linspace(-0.4, 0.4, 6)[:, None]
@@ -225,6 +274,11 @@ assert mpp.contrast_ratio(mid_edge, alpha=mpp.LINE_ALPHA) >= 3.0
 ```
 
 ## Layout and size
+
+Allocate space by comparison. A figure built around one result can give it the largest
+panel and align supporting plots with its axes. For comparisons between peers, give the
+panels equal dimensions and comparable scales. If a preview is too crowded, show fewer
+panels per row and link to the complete SVG. Keep the type at its print size.
 
 - **S1.** A figure's width is a column preset (`mpp.COLUMN_WIDTHS`: single 3.5, onehalf 5.0,
   double 7.0 in; `mpp.figure_size`) or follows from its axis lengths (`mpp.grid_inches`).
@@ -359,10 +413,10 @@ plt.close(fig)
 - **X4.** A caption draft is saved beside the figure: `caption=` writes `<path>_caption.txt`.
 - **X5.** Figure code reads precomputed results. It does not rerun an analysis.
 
-Use the SVG directly in a README or gallery that supports it. Keep the PNG and PDF from
-the same save. Inspect the PNG at the intended print width and the SVG at its actual page
-width. Zoom in on ticks, annotations and the boundary between images and vector marks.
-Creating an SVG wrapper around a PNG cannot recover the paths.
+Inspect the PNG at the intended print width. Zoom into the SVG or PDF around ticks,
+annotations and the boundary between images and vector marks. When a README or gallery
+is requested, embed the original SVG at the intended page width. Wrapping a full PNG
+inside an SVG cannot recover the paths. Keep the PNG and PDF from the same save.
 
 ```python
 fig, (ax,) = mpp.grid_inches(width=2.5, height=1.5)
@@ -436,43 +490,45 @@ plt.close(fig)
 
 ## A project palette
 
-A project keeps its named colors in one module (C1), with neutral role names and at most two
-lightness levels per hue (C4):
+The following six examples show how pale fills can pair with stronger edges on white.
+Use only the pairs that serve the comparison. A project can keep different hues and hex
+values. Give the selected colors stable role names in the project so a changed plotting
+order cannot change their meaning.
 
 ```python
-"""Colors for every figure of the project: one fill and edge pair per role."""
-
 from mplplots import ColorPair
+
+SWATCHES = {
+    "Sky blue": ColorPair(fill="#bce4f9", edge="#3b7eb8"),
+    "Teal": ColorPair(fill="#b4e6de", edge="#238f85"),
+    "Apricot": ColorPair(fill="#f9d6af", edge="#c4782e"),
+    "Coral": ColorPair(fill="#f7c6bd", edge="#c8605b"),
+    "Rose": ColorPair(fill="#f6cee4", edge="#bc5279"),
+    "Lavender": ColorPair(fill="#d4cef0", edge="#6c5aa6"),
+}
 
 REFERENCE = ColorPair(fill="#cccccc", edge="#7a7a7a")
 TREATED = ColorPair(fill="#c7e9c0", edge="#4f9d58")
-TREATED_STRONG = ColorPair(fill="#41ab5d", edge="#006d2c")  # second level of the green hue
-CONTROL = ColorPair(fill="#c6dbef", edge="#3182bd")
-VARIANT = ColorPair(fill="#c7c5dc", edge="#634895")
-# A warm hue below the 3:1 edge contrast, kept bright on purpose; every panel that shows it
-# also gives it a marker, label or position cue (C6, C7).
-LIGAND = ColorPair(fill="#fff0a6", edge="#e6b800")
-
-PALETTE: dict[str, ColorPair] = {
+CONTROL = SWATCHES["Sky blue"]
+RECOVERY = SWATCHES["Apricot"]
+PALETTE = {
     "reference": REFERENCE,
     "treated": TREATED,
-    "treated_strong": TREATED_STRONG,
     "control": CONTROL,
-    "variant": VARIANT,
-    "ligand": LIGAND,
+    "recovery": RECOVERY,
 }
-EDGE_FLOORS: dict[str, float] = {"ligand": 1.8}
 ```
 
-Its test asserts that `check_palette` finds no violation: every edge is darker than its fill,
-unique, and at or above its contrast floor (C2, C7). Here the last line runs it, not pytest.
+Put the check below in a test that imports the project's `PALETTE`. Each edge must be
+darker than its fill, unique and legible on white at `LINE_ALPHA` (C2, C7).
+Check the rendered marks separately for grayscale separation (C6).
 
 ```python
 from mplplots import check_palette
 
 
 def test_palette_is_sound() -> None:
-    assert check_palette(PALETTE, floors=EDGE_FLOORS) == []
+    assert check_palette(PALETTE) == []
 
 
 test_palette_is_sound()
@@ -488,8 +544,8 @@ test_palette_is_sound()
   that counts items ends at its last item (L12).
 - Curves sharing a panel have explicit widths, bars explicit edges; proxies copy them (L4, L8).
 - Reference lines use `REFERENCE_LINE`, and the reference series has the highest `zorder` (L5, L6).
-- Named colors come from the tested project palette, and a figure colored only by color maps
-  needs none; series on one axis differ without color (C1-C8).
+- Verify role colors across panels and inspect fills on white at their actual alpha. Check
+  series without color and look for reversals in continuous scales (C1-C9).
 - Figure size, axis lengths and margins are named inch constants on the grid (S1, S2).
 - No panel letters, no `supxlabel`, and a shared y label from `add_shared_ylabel` (S6, S7).
 - Intervals of a mean are 95% t intervals over replicates, BCa intervals serve another statistic

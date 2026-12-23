@@ -76,12 +76,24 @@ In Codex, try one of these requests with your own paths and measurements.
 > `$mplplots` Restyle `plot_summary.py` for a two-column paper. Preserve the values, group order,
 > units and error bars. Check the exported figure at print size.
 
-> `$mplplots` Review `plot_summary.py` and `figures/summary.png` against Personal. Report the
+> `$mplplots` Use our existing reference color. For the new groups, take inspiration from
+> `figures/overview.svg`. Compare the color choices on the same plot at column width and
+> embed the selected figure in the README.
+
+> `$mplplots` Review `plot_summary.py` and `figures/summary.svg` against Personal. Report the
 > affected panels and rule IDs without editing files.
 
-For a new figure, the agent plans the final width, checks the palette and
-[checks the figure](checking.md) before [saving](saving.md) the PNG, PDF, SVG and caption.
-It then inspects the PNG for problems that the checker can miss, such as a legend hiding data.
+## What the skill checks
+
+The agent starts with the project's role colors. For a new palette it can use the
+[six sample pairs](colors.md#color-pairs) as a starting point. A reference figure conveys
+the balance of strong edges and light fills. Ask for exact hex values when a match matters.
+Keep the project's palette in the project so that plotting does not depend on the reference
+repository.
+
+The agent plans the layout at print size, [checks the figure](checking.md) and
+[saves](saving.md) the PNG, PDF, SVG and caption. It reviews the PNG at print width and
+zooms in on the vector labels in SVG or PDF. A README can display the exported SVG directly.
 Final Personal figures need [Arial Regular and Italic](styles.md#fonts).
 
 ## The `mplplots` command
